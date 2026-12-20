@@ -155,3 +155,34 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# THALA local state, credentials, and artifacts (extends repository defaults)
+# Dependencies and generated artifacts
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+*.jsonl
+artifacts/
+tmp/
+# Credentials and environment files (including nested files)
+.env
+.env.*
+*.pem
+*.key
+credentials*
+secrets*
+.aws/
+.azure/
+.config/
+# Local execution and editor state
+.state/
+.local/
+.cache/
+.codex/
+.agents/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

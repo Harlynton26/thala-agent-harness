@@ -1,0 +1,19 @@
+{
+  "name": "thala-agent-harness",
+  "version": "0.0.1",
+  "private": true,
+  "description": "THALA: provider-independent, evidence-based sequential agent engine",
+  "repository": { "type": "git", "url": "https://github.com/Harlynton26/thala-agent-harness.git" },
+  "license": "MIT",
+  "type": "module",
+  "exports": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "demo": "npm run build && node dist/examples/demo.js"
+  },
+  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.9.3" }
+}
