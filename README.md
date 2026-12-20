@@ -26,7 +26,7 @@ Installation downloads development dependencies. Tests and the demonstration run
 
 `AdapterAgent` wraps the existing `ModelAdapter` contract. `CliModelAdapter` combines a trusted read-only `CliProtocol` with `SubprocessExecutor`. Applications explicitly select an absolute executable, structured arguments, and exact approved working directories. Prompts should be sent on stdin. There is no shell-string execution or implicit executable lookup.
 
-The optional `CodexCliAdapter` sends tasks only when constructed with `allowProviderCalls: true`, reflecting prior owner approval. It probes version/help first, fixes the task sandbox to `read-only`, parses JSONL as untrusted candidate data, and preserves provider permission controls. No approval-bypass, trust-granting, rule-skipping, or automatic-approval flags are added. No live provider execution was approved or performed in this phase.
+The optional `CodexCliAdapter` sends tasks only when constructed with `allowProviderCalls: true`, reflecting prior owner approval. It probes version/help first, fixes the task sandbox to `read-only`, parses JSONL as untrusted candidate data, and preserves provider permission controls. No approval-bypass, trust-granting, rule-skipping, or automatic-approval flags are added. One subsequent owner-authorized live smoke test passed; see the [sanitized report](docs/live-smoke-report.md). That one-shot authorization is consumed and does not authorize future provider calls.
 
 See [CLI integration and limitations](docs/cli-integration.md) for the full configuration, environment policy, checked Codex versions, Windows behavior, termination limits, and extension points for Gemini CLI, Claude Code, and future model APIs.
 

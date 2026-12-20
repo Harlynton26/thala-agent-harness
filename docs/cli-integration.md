@@ -1,5 +1,7 @@
 # Phase 2A: CLI agent integration
 
+This document records the initial offline implementation and validation, preserved in local checkpoint `364f53f`. A later, separately owner-authorized one-shot live test succeeded; see the [live smoke report](live-smoke-report.md). Historical statements below about no live calls refer to the initial offline validation. No general authorization for further provider calls is implied.
+
 ## Baseline checkpoint and scope
 
 Phase 1B was reviewed in the reconciled repository, including its full ten-file diff, deadline guards, partial verification evidence, resource cleanup, and adversarial tests. Strict type checking, all 70 tests, and the mock demonstration passed before local checkpoint `8e7e900` was created. Phase 1A remains at `0306c83`. Existing origin and Git history are preserved; nothing is pushed.
