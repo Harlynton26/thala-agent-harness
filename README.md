@@ -2,7 +2,7 @@
 
 A modular, verification-first framework for orchestrating AI agents.
 
-THALA is an independent, open-source TypeScript agent orchestration engine for Node.js. Phase 2A adds a reusable subprocess adapter and an optional Codex CLI integration to the evidence-based sequential engine. There are no runtime dependencies or provider SDKs. Tests and demonstrations make no model calls. MIT licensed, with owner-approved copyright notice: Copyright (c) 2026 Lynda Speece.
+THALA is an independent, open-source TypeScript agent orchestration engine for Node.js. It supports mock agents, subprocess/CLI agents, and optional HTTP model adapters while preserving independent verification. There are no runtime dependencies or provider SDKs. Tests and demonstrations make no model calls. MIT licensed, with owner-approved copyright notice: Copyright (c) 2026 Lynda Speece.
 
 GitHub repository: [Harlynton26/thala-agent-harness](https://github.com/Harlynton26/thala-agent-harness). This reconciled copy is in `outputs/thala-agent-harness`, cloned with its existing history and `origin` intact. The original implementation remains in `outputs/agent-harness`. The validated Phase 1A snapshot is checkpointed locally; no push is authorized. See the [reconciliation review](docs/reconciliation.md) and [historical Phase 0 review](docs/phase-1a-review.md).
 
@@ -16,11 +16,24 @@ npm run typecheck
 npm test
 npm run demo
 npm run demo:cli
+npm run demo:api
 ```
 
 Installation downloads development dependencies. Tests and the demonstration run offline without credentials. Tests compile TypeScript and use Node's built-in test runner. The demo assigns a draft to a planner, verifies its exact mock output, then hands it to a reviewer whose output must meet two explicit criteria. It uses a five-second run budget and one-second task budgets. Collected results and verification evidence are JSON on stdout. Content-free lifecycle events are JSON Lines on stderr.
 
 `npm run demo:cli` launches only the included offline Node.js worker. Two CLI agents exchange an independently verified handoff; results include bounded subprocess diagnostics. It does not launch Codex or any external agent, install software, or contact an AI provider.
+
+`npm run demo:api` uses an injected in-memory OpenAI response fixture through the HTTP adapter, orchestration, exact verification, and handoff pipeline. It needs no credentials, account, credits, or paid service and makes no HTTP request.
+
+## HTTP model adapters
+
+`HttpTransport` separates HTTP delivery from provider-specific encoding. `HttpModelAdapter` owns authorization, environment-only authentication, request/response bounds, deadlines, cancellation, and safe errors. `OpenAIAdapter` supplies the text-only Responses API protocol. `AdapterAgent` works with either CLI or HTTP adapters; the engine remains independent of providers.
+
+The model is explicitly selected in `AgentConfig.model` (or `ModelRequest.model` for direct calls). Generation configuration requires `maxOutputTokens`; optional `temperature` and `topP` are validated and forwarded only when supplied. The native HTTP transport is live and disabled until `allowLiveRequests: true` is deliberately set after separate owner authorization. No live API request is authorized by this implementation task or by the earlier one-shot CLI test.
+
+API authentication uses only `OPENAI_API_KEY`, or an explicitly named environment variable. CLI login, saved CLI tokens, `CODEX_API_KEY`, and CLI profiles are never used as fallbacks. Keys are read per authorized request, not cached or persisted. Requests, Authorization headers, response bodies, and provider exception messages are excluded from diagnostics and lifecycle logs. Offline transports need no key and receive no Authorization header.
+
+Responses provide candidate text plus normalized available token counts and `execution.kind: 'http'` diagnostics. They still require independent task verification. Tools are disabled; tool-call outputs, refusals, incomplete output, malformed responses, and unexpected content types fail closed. There are no retries, automatic continuations, credit purchases, or redirect following. See [API architecture, configuration, and limitations](docs/api-adapters.md).
 
 ## CLI agents
 
@@ -76,7 +89,7 @@ The engine validates and snapshots the entire plan before logging or execution. 
 
 Results retain `succeeded`, `failed`, `skipped`, `cancelled`, and `timed_out` task statuses. Failed tasks distinguish `failureKind: 'execution'` from `failureKind: 'verification'`. Verification failures preserve candidate output and the full report. CLI agents can additionally return a structured response with subprocess metadata; ordinary string-returning agents still work. Execution errors never invoke verification. Failure, cancellation, or expiry stops further task execution and marks remaining tasks skipped. Logger failures still reject the run, and may happen after agent side effects.
 
-Lifecycle logs include run/task/agent IDs and failure classification. Evidence, prompts, output, subprocess diagnostics, arguments, and environment values are excluded from default logs. Returned results may contain sensitive output; applications control access and must redact before logging them elsewhere. No persistent store is implemented.
+Lifecycle logs include run/task/agent IDs and failure classification. Evidence, prompts, output, subprocess diagnostics, HTTP headers/bodies, arguments, and environment values are excluded from default logs. Returned results may contain sensitive model output; applications control access and must redact before logging them elsewhere. No persistent store is implemented.
 
 ## Cancellation and deadlines
 
@@ -116,10 +129,14 @@ src/
   subprocess.ts     Bounded native subprocess transport
   cli-adapter.ts    Reusable CLI protocol adapter
   codex-cli.ts      Optional read-only Codex integration
+  http-transport.ts Injectable HTTP transport and native fetch implementation
+  http-model-adapter.ts Provider-neutral HTTP model adapter and policy
+  openai-api.ts     Optional text-only OpenAI Responses API protocol
   index.ts          Public exports
 examples/demo.ts    Two-agent demonstration with evidence
 examples/cli-demo.ts Offline subprocess demonstration
 examples/offline-cli-worker.ts
+examples/api-demo.ts Offline HTTP fixture demonstration
 test/
   engine.test.ts
   verification.test.ts
@@ -127,12 +144,15 @@ test/
   subprocess.test.ts
   codex-cli.test.ts
   fixtures/cli-fixture.ts
+  http-api.test.ts
+  fixtures/http-fixtures.ts
 docs/
   architecture.md
   phase-1a-review.md
   reconciliation.md
   reliability.md
   cli-integration.md
+  api-adapters.md
 ```
 
 The `.gitignore` excludes credentials, environment files, local state, logs, dependencies, and generated artifacts. The dependency lockfile is included. No remote or commit is created by the run commands.
@@ -149,4 +169,4 @@ Verifiers are trusted application code. Structural evidence validation cannot es
 
 Without a deadline or caller cancellation, a hanging agent or verifier still blocks the run. Non-cooperative work can continue after the harness stops waiting and can keep the process alive. There are no retries, persistence, process isolation, or size limits. Evidence can duplicate output per criterion and increase memory use. Registered agents and verifiers are shared instances; overlapping runs require reentrant implementations. The demo stream sink does not guarantee durable writes or implement backpressure management.
 
-There are no direct model API integrations, RAG, persistent memory, automatic retries, UI, distributed workers, or added runtime dependencies. The Codex CLI adapter is optional and disabled for task submission until explicit owner approval. Working-directory approval is not an OS sandbox; read-only enforcement depends on the selected agent and its provider controls. Windows termination covers only the direct child. Recommended future work includes vetted read-only protocols for other CLIs, stronger domain-specific verifiers, and OS-backed process containment. Phase 1A and Phase 1B are preserved in local checkpoints `0306c83` and `8e7e900`. GitHub publication is not authorized.
+There is no RAG, persistent memory, automatic retry system, UI, distributed worker, or added runtime dependency. Both live CLI and live HTTP model use require explicit owner authorization. HTTP behavior is validated only with offline fixtures; actual provider compatibility, credentials, quotas, parameter support, and billing remain untested. Cancellation cannot guarantee that a provider stops computation or incurs no cost. Working-directory approval is not an OS sandbox; CLI permissions and Windows direct-child/POSIX best-effort termination limitations are unchanged. Phase 1A, Phase 1B, and Phase 2A are preserved in local checkpoints `0306c83`, `8e7e900`, and `364f53f`. GitHub publication is not authorized.

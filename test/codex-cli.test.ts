@@ -38,6 +38,7 @@ test('simulated Codex receives fixed read-only arguments and the prompt only on 
   const { adapter, cwd } = setup(t);
   const response = await adapter.generate(request);
   assert.equal(response.text, '4');
+  assert.ok(response.execution?.kind === 'subprocess');
   assert.equal(response.execution?.exitCode, 0);
   const invocation = JSON.parse(readFileSync(join(cwd, 'invocation.json'), 'utf8')) as { args: string[]; input: string };
   assert.deepEqual(invocation.args, ['exec', '--sandbox', 'read-only', '--json', '--ephemeral', '--color', 'never', '--cd', cwd, '-']);
@@ -79,6 +80,7 @@ test('Codex turn completion and process exit zero cannot bypass independent veri
   const first = result.results[0];
   assert.ok(first?.status === 'failed' && first.failureKind === 'verification');
   assert.equal(first.output, '5');
+  assert.ok(first.execution?.kind === 'subprocess');
   assert.equal(first.execution?.exitCode, 0);
 });
 

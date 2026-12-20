@@ -1,4 +1,4 @@
-# THALA architecture — Phase 2A
+# THALA architecture — CLI and HTTP model integration
 
 ## Component boundaries
 
@@ -26,6 +26,10 @@ SequentialOrchestrator ----------------> ExecutionLogger
 The engine imports no UI or provider SDK. Model adapters return text. Agents perform execution only. The application registers trusted verifiers separately and chooses explicit criteria per task. No model-selected verifier or agent-provided verification result is consumed.
 
 CLI integration adds `AdapterAgent -> ModelAdapter -> CliModelAdapter -> SubprocessExecutor`. `CodexCliAdapter` supplies only the optional provider protocol and capability probes; the orchestrator imports no provider implementation. `ModelResponse` may include a bounded `ProcessExecution` report, and agents may return either their existing string output or `{ text, execution }`. That metadata is diagnostic and never authorizes task completion. `AgentExecutionError` carries restricted diagnostic results while keeping error messages free of child output and environment data.
+
+HTTP integration follows `AdapterAgent -> HttpModelAdapter -> HttpTransport`. `OpenAIAdapter` provides only the Responses API encoding/normalization policy; `FetchHttpTransport` provides one native HTTP request with no redirect following or retries. The generic adapter owns consent, environment credential access, byte limits, monotonic deadlines, cancellation, and sanitized errors. Provider modules are not imported by the orchestrator. No provider SDK or runtime dependency is introduced.
+
+`ExecutionMetadata` is a discriminated union of subprocess and HTTP reports. Inspect `execution.kind` before reading process-specific fields such as `exitCode` or `stderr`; existing CLI tests now narrow that union without changing their execution expectations. Available counts are normalized into optional `TokenUsage` fields on model responses, agent responses, and task results. Usage is diagnostic and never evidence of task correctness. Missing counts remain missing, and provider totals are not reconstructed or converted into cost estimates. String-returning agents remain supported.
 
 `VerificationEngine` uses a small internal verifier map rather than a plugin framework or separate verifier registry abstraction. Built-in equality and substring verifiers implement the same public `Verifier` contract as custom checks. They are callable directly, or through `VerificationEngine.verify(criteria, output, options)`, without orchestration or models. An internal `ExecutionControl` provides the shared lifecycle guard for run, task, and verification scopes; it is not part of the public barrel exports.
 
@@ -60,13 +64,15 @@ Cancellation and expiry add `task.cancelled` and `task.timed_out`, including exe
 
 Phase 2A additionally recognizes trusted subprocess adapter interruption reports with `scope: 'subprocess'`; an engine-owned run/task interruption takes priority. A process exit, a provider's completed-turn event, and even a well-formed candidate are insufficient for success until the independent verifier passes. Default logs never serialize process reports or child output.
 
+HTTP interruption reports use `scope: 'http'` with the same precedence. Authentication failures, rate limits, network failures, malformed/unexpected output, refusals, and incomplete generation are execution failures rather than verification failures. A successful HTTP exchange carrying an incorrect candidate is a verification failure. The output-map acceptance gate and fail-fast sequential behavior remain unchanged.
+
 Default logs omit prompt content, output, evidence, and exception messages. Returned results provide the diagnostic record; durable evidence storage is not included. Caller-supplied IDs can themselves reveal information. A synchronous logger failure rejects the run immediately, possibly after agent side effects, so caller retries can repeat work.
 
 ## Trust and scope
 
 The orchestrator controls completion, the application controls criteria and verifier implementations, and the agent supplies candidate text. Evidence structure is checked; a custom verifier's truthfulness or actual determinism cannot be enforced by this contract. Built-ins provide reproducible text comparisons only. A satisfied substring criterion does not establish the correctness of the full output.
 
-Core orchestration runs in one process with shared registered instances; explicitly configured CLI workers run as child processes. Cancellation and deadlines bound waiting and request child termination, not arbitrary synchronous code or external side effects. No OS isolation, persistent memory, evidence store, direct model API, autonomous tool runner, RAG, distributed execution, or UI is introduced. The optional provider-specific CLI adapter requires owner authorization. Evidence can increase memory use. The transport has its own default deadline, but ordinary agents without configured deadlines remain unbounded. See [CLI integration](cli-integration.md) for environment, filesystem, provider-permission, and process-tree limitations.
+Core orchestration runs in one process with shared registered instances; CLI workers run as child processes, and live HTTP requests are separately gated. Cancellation bounds waiting and requests child/network cancellation, not arbitrary synchronous code or external side effects. No OS isolation, persistent memory, evidence store, autonomous tool runner, RAG, distributed execution, or UI is introduced. Byte caps bound retained HTTP content, not total process memory or remote computation. See [CLI integration](cli-integration.md) for unchanged process-tree limitations and [HTTP adapters](api-adapters.md) for API credentials, cancellation, and provider compatibility limits.
 
 ## Validation
 

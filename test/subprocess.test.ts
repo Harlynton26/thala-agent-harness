@@ -173,6 +173,7 @@ test('CLI agent still requires independent verification and preserves process me
   const spec = { id: 'first', agentId: 'cli', instruction: 'Calculate', input: '4', acceptanceCriteria: [{ id: 'answer', description: 'Exact answer', verifierId: 'text.equals', expected: '4' }] };
   const success = await engine.run([spec]);
   assert.equal(success.status, 'succeeded');
+  assert.ok(success.results[0]?.execution?.kind === 'subprocess');
   assert.equal(success.results[0]?.execution?.exitCode, 0);
   const wrong = await engine.run([{ ...spec, input: 'nonempty but incorrect' }]);
   const first = wrong.results[0];
@@ -192,6 +193,7 @@ test('failed CLI diagnostics and explicit secret environment values never enter 
   const result = await engine.run([{ id: 'failure', agentId: 'cli', instruction: 'Run', input: '', acceptanceCriteria: [{ id: 'answer', description: 'Answer', verifierId: 'text.equals', expected: '4' }] }]);
   const first = result.results[0];
   assert.ok(first?.status === 'failed' && first.failureKind === 'execution');
+  assert.ok(first.execution?.kind === 'subprocess');
   assert.equal(first.execution?.exitCode, 7);
   assert.equal(first.execution?.stderr, secret); // Restricted diagnostic result, never a log field.
   assert.ok(!first.error.includes(secret));

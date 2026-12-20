@@ -1,8 +1,8 @@
-import type { Agent, AgentConfig, AgentResponse, ExecutionContext, ModelAdapter, ProcessExecution, TaskSpec } from './types.js';
+import type { Agent, AgentConfig, AgentResponse, ExecutionContext, ExecutionMetadata, ModelAdapter, TaskSpec, TokenUsage } from './types.js';
 
-/** Carries bounded diagnostics without putting child output or command lines in the error message. */
+/** Carries safe execution diagnostics without request bodies, credentials, or child output in messages. */
 export class AgentExecutionError extends Error {
-  constructor(message: string, readonly execution: ProcessExecution) { super(message); this.name = 'AgentExecutionError'; }
+  constructor(message: string, readonly execution: ExecutionMetadata, readonly usage?: TokenUsage) { super(message); this.name = 'AgentExecutionError'; }
 }
 
 /** Provider-neutral bridge: CLI and future API adapters share the existing model contract. */
@@ -15,6 +15,7 @@ export class AdapterAgent implements Agent {
     const response = await this.adapter.generate({ model: this.config.model, instruction: task.instruction, input: task.input, handoff, signal });
     signal.throwIfAborted();
     if (!response || typeof response.text !== 'string') throw new Error('Adapter must return text');
-    return response.execution === undefined ? response.text : Object.freeze({ text: response.text, execution: response.execution });
+    if (response.execution) return Object.freeze({ text: response.text, execution: response.execution, ...(response.usage ? { usage: response.usage } : {}) });
+    return response.usage ? Object.freeze({ text: response.text, usage: response.usage }) : response.text;
   }
 }

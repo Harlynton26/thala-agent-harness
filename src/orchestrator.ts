@@ -3,7 +3,7 @@ import { AgentRegistry, requireText } from './registry.js';
 import { VerificationEngine } from './verification.js';
 import { ExecutionControl, validateOptions, validateTimeout } from './execution-control.js';
 import { AgentExecutionError } from './adapter-agent.js';
-import type { ExecutionEvent, ExecutionLogger, ExecutionResult, ProcessExecution, RunOptions, TaskResult, TaskSpec, Verification } from './types.js';
+import type { ExecutionEvent, ExecutionLogger, ExecutionMetadata, ExecutionResult, RunOptions, TaskResult, TaskSpec, TokenUsage, Verification } from './types.js';
 
 export class SequentialOrchestrator {
   constructor(private readonly registry: AgentRegistry, private readonly logger: ExecutionLogger, private readonly verifier: VerificationEngine) {}
@@ -52,7 +52,8 @@ export class SequentialOrchestrator {
         let stage: 'execution' | 'verification' = 'execution';
         let output: string | undefined;
         let verification: Verification | undefined;
-        let execution: ProcessExecution | undefined;
+        let execution: ExecutionMetadata | undefined;
+        let usage: TokenUsage | undefined;
         try {
           // Logging remains outside task-error catches: sink failures always reject the run.
           emit({ ...identity, type: 'task.started' });
@@ -61,9 +62,13 @@ export class SequentialOrchestrator {
           try {
             const candidate = await control.wait(() => agent.execute(task, handoff, Object.freeze({ signal: control.signal })));
             if (typeof candidate === 'string') output = candidate;
-            else if (candidate && typeof candidate.text === 'string' && candidate.execution?.kind === 'subprocess' && candidate.execution.status === 'succeeded') {
+            else if (candidate && typeof candidate.text === 'string' && (
+              (candidate.execution && ['subprocess', 'http'].includes(candidate.execution.kind) && candidate.execution.status === 'succeeded')
+              || (!candidate.execution && candidate.usage && typeof candidate.usage === 'object')
+            )) {
               output = candidate.text;
               execution = candidate.execution;
+              usage = candidate.usage;
             }
             if (typeof output !== 'string') throw new Error('Agent output must be a string');
             control.throwIfStopped();
@@ -77,12 +82,13 @@ export class SequentialOrchestrator {
                 error: verification.criteria.filter(c => c.status !== 'passed').map(c => `${c.criterionId}: ${c.reason}`).join('; ') };
             }
           } catch (error) {
-            if (error instanceof AgentExecutionError) execution = error.execution;
+            if (error instanceof AgentExecutionError) { execution = error.execution; usage = error.usage; }
             const stop = control.check();
             if (stop) {
               result = { ...identity, ...stop, stage, ...(output !== undefined ? { output } : {}), ...(verification ? { verification } : {}) };
             } else if (error instanceof AgentExecutionError && (error.execution.status === 'cancelled' || error.execution.status === 'timed_out')) {
-              result = { ...identity, status: error.execution.status, scope: 'subprocess', stage, reason: `Subprocess ${error.execution.status}` };
+              result = { ...identity, status: error.execution.status, scope: error.execution.kind === 'http' ? 'http' : 'subprocess', stage,
+                reason: `${error.execution.kind === 'http' ? 'HTTP' : 'Subprocess'} ${error.execution.status}` };
             } else if (stage === 'execution') {
               result = { ...identity, status: 'failed', failureKind: 'execution', error: error instanceof Error ? error.message : String(error) };
             } else {
@@ -94,6 +100,7 @@ export class SequentialOrchestrator {
           const stop = result.status === 'succeeded' ? control.check() : undefined;
           if (stop) result = { ...identity, ...stop, stage, ...(output !== undefined ? { output } : {}), ...(verification ? { verification } : {}) };
           if (execution) result = { ...result, execution };
+          if (usage) result = { ...result, usage };
           if (result.status === 'succeeded') {
             outputs.set(task.id, result.output);
             results.push(result);

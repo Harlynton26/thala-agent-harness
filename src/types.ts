@@ -37,7 +37,7 @@ export interface RunOptions extends ExecutionOptions {
 export interface ExecutionContext { readonly signal: AbortSignal }
 export interface Interruption {
   readonly status: 'cancelled' | 'timed_out';
-  readonly scope: 'run' | 'task' | 'verification' | 'subprocess';
+  readonly scope: 'run' | 'task' | 'verification' | 'subprocess' | 'http';
   readonly reason: string;
 }
 
@@ -58,8 +58,28 @@ export interface ProcessExecution {
   readonly errorCode?: string;
 }
 
-export interface ModelResponse { readonly text: string; readonly execution?: ProcessExecution }
-export interface AgentResponse { readonly text: string; readonly execution: ProcessExecution }
+export interface TokenUsage {
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly totalTokens?: number;
+  readonly cachedInputTokens?: number;
+  readonly reasoningTokens?: number;
+}
+
+export interface HttpExecution {
+  readonly kind: 'http';
+  readonly status: 'succeeded' | 'not_authorized' | 'missing_credentials' | 'unauthorized' | 'forbidden' | 'rate_limited' | 'http_error' | 'network_error' | 'malformed_response' | 'unexpected_response' | 'incomplete' | 'refused' | 'response_limit' | 'request_limit' | 'cancelled' | 'timed_out';
+  readonly httpStatus: number | null;
+  readonly durationMs: number;
+  readonly requestBytes: number;
+  readonly responseBytes: number;
+  readonly retryAfterMs?: number;
+}
+
+export type ExecutionMetadata = ProcessExecution | HttpExecution;
+export interface ModelResponse { readonly text: string; readonly execution?: ExecutionMetadata; readonly usage?: TokenUsage }
+export type AgentResponse = { readonly text: string; readonly execution: ExecutionMetadata; readonly usage?: TokenUsage }
+  | { readonly text: string; readonly usage: TokenUsage; readonly execution?: ExecutionMetadata };
 export interface ModelAdapter {
   generate(request: ModelRequest): Promise<ModelResponse>;
 }
@@ -115,7 +135,7 @@ export type TaskResult = (
   | { readonly taskId: string; readonly agentId: string; readonly status: 'failed'; readonly failureKind: 'verification'; readonly output: string; readonly verification: Verification; readonly error: string }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'cancelled' | 'timed_out'; readonly scope: Interruption['scope']; readonly reason: string; readonly stage: 'execution' | 'verification'; readonly output?: string; readonly verification?: Verification }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'skipped'; readonly reason: string }
-  ) & { readonly execution?: ProcessExecution };
+  ) & { readonly execution?: ExecutionMetadata; readonly usage?: TokenUsage };
 
 export interface ExecutionResult {
   readonly runId: string;

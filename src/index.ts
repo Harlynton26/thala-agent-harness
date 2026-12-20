@@ -8,3 +8,6 @@ export * from './adapter-agent.js';
 export * from './subprocess.js';
 export * from './cli-adapter.js';
 export * from './codex-cli.js';
+export * from './http-transport.js';
+export * from './http-model-adapter.js';
+export * from './openai-api.js';
