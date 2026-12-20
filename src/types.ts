@@ -10,6 +10,8 @@ export interface TaskSpec {
   readonly instruction: string;
   readonly input: string;
   readonly acceptanceCriteria: readonly AcceptanceCriterion[];
+  /** Total budget for execution and verification; overrides the run's task default. */
+  readonly timeoutMs?: number;
   /** Explicit handoff from an earlier, successfully verified task. */
   readonly handoffFrom?: string;
 }
@@ -19,6 +21,24 @@ export interface ModelRequest {
   readonly instruction: string;
   readonly input: string;
   readonly handoff: string | undefined;
+  readonly signal?: AbortSignal;
+}
+
+export interface ExecutionOptions {
+  readonly signal?: AbortSignal;
+  /** Relative milliseconds, measured with a monotonic clock. Zero expires immediately. */
+  readonly timeoutMs?: number;
+}
+
+export interface RunOptions extends ExecutionOptions {
+  readonly taskTimeoutMs?: number;
+}
+
+export interface ExecutionContext { readonly signal: AbortSignal }
+export interface Interruption {
+  readonly status: 'cancelled' | 'timed_out';
+  readonly scope: 'run' | 'task' | 'verification';
+  readonly reason: string;
 }
 
 export interface ModelResponse { readonly text: string }
@@ -48,41 +68,43 @@ export interface VerifierResult {
 /** Trusted code supplied by the application, independently callable from agents. */
 export interface Verifier {
   readonly id: string;
-  verify(context: Readonly<{ criterion: AcceptanceCriterion; output: string }>): Promise<VerifierResult>;
+  verify(context: Readonly<{ criterion: AcceptanceCriterion; output: string; signal?: AbortSignal }>): Promise<VerifierResult>;
 }
 
 export interface CriterionResult {
   readonly criterionId: string;
   readonly verifierId: string;
-  readonly status: 'passed' | 'failed' | 'error';
+  readonly status: 'passed' | 'failed' | 'error' | 'cancelled' | 'timed_out' | 'skipped';
   readonly reason: string;
   readonly evidence: readonly VerificationEvidence[];
   readonly errorCode?: 'invalid_result' | 'verifier_error';
 }
 
 export interface Verification {
-  readonly status: 'passed' | 'failed';
+  readonly status: 'passed' | 'failed' | 'cancelled' | 'timed_out';
   readonly criteria: readonly CriterionResult[];
+  readonly interruption?: Interruption;
 }
 
 export interface Agent {
   readonly config: AgentConfig;
-  execute(task: TaskSpec, handoff: string | undefined): Promise<string>;
+  execute(task: TaskSpec, handoff: string | undefined, context: ExecutionContext): Promise<string>;
 }
 
 export type TaskResult =
   | { readonly taskId: string; readonly agentId: string; readonly status: 'succeeded'; readonly output: string; readonly verification: Verification }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'failed'; readonly failureKind: 'execution'; readonly error: string }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'failed'; readonly failureKind: 'verification'; readonly output: string; readonly verification: Verification; readonly error: string }
+  | { readonly taskId: string; readonly agentId: string; readonly status: 'cancelled' | 'timed_out'; readonly scope: Interruption['scope']; readonly reason: string; readonly stage: 'execution' | 'verification'; readonly output?: string; readonly verification?: Verification }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'skipped'; readonly reason: string };
 
 export interface ExecutionResult {
   readonly runId: string;
-  readonly status: 'succeeded' | 'failed';
+  readonly status: 'succeeded' | 'failed' | 'cancelled' | 'timed_out';
   readonly results: readonly TaskResult[];
 }
 
-export type EventType = 'run.started' | 'task.started' | 'task.handoff' | 'task.verified' | 'task.verification_failed' | 'task.succeeded' | 'task.failed' | 'task.skipped' | 'run.finished';
+export type EventType = 'run.started' | 'task.started' | 'task.handoff' | 'task.verified' | 'task.verification_failed' | 'task.succeeded' | 'task.failed' | 'task.cancelled' | 'task.timed_out' | 'task.skipped' | 'run.finished';
 export interface ExecutionEvent {
   readonly timestamp: string;
   readonly runId: string;
@@ -90,8 +112,10 @@ export interface ExecutionEvent {
   readonly taskId?: string;
   readonly agentId?: string;
   readonly sourceTaskId?: string;
-  readonly status?: 'succeeded' | 'failed';
+  readonly status?: ExecutionResult['status'];
   readonly failureKind?: 'execution' | 'verification';
+  readonly stage?: 'execution' | 'verification';
+  readonly scope?: Interruption['scope'];
 }
 /** Synchronous sink. Sink failures reject the run: logging is required. */
 export interface ExecutionLogger { log(event: ExecutionEvent): void }

@@ -16,6 +16,6 @@ const result = await engine.run([
     { id: 'review-request', description: 'Review contains the requested check', verifierId: 'text.includes', expected: 'Check scope and testability' },
     { id: 'draft-handoff', description: 'Review receives the exact draft', verifierId: 'text.includes', expected: 'Handoff: [offline-mock] Draft a plan: Build a provider-independent harness' },
   ] },
-]);
+], { timeoutMs: 5_000, taskTimeoutMs: 1_000 });
 console.log(JSON.stringify(result, null, 2));
-if (result.status === 'failed') process.exitCode = 1;
+if (result.status !== 'succeeded') process.exitCode = 1;

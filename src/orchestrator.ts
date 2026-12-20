@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { AgentRegistry, requireText } from './registry.js';
 import { VerificationEngine } from './verification.js';
-import type { ExecutionEvent, ExecutionLogger, ExecutionResult, TaskResult, TaskSpec } from './types.js';
+import { ExecutionControl, validateOptions, validateTimeout } from './execution-control.js';
+import type { ExecutionEvent, ExecutionLogger, ExecutionResult, RunOptions, TaskResult, TaskSpec, Verification } from './types.js';
 
 export class SequentialOrchestrator {
   constructor(private readonly registry: AgentRegistry, private readonly logger: ExecutionLogger, private readonly verifier: VerificationEngine) {}
 
-  async run(tasks: readonly TaskSpec[]): Promise<ExecutionResult> {
+  async run(tasks: readonly TaskSpec[], options: RunOptions = {}): Promise<ExecutionResult> {
+    validateOptions(options);
+    validateTimeout(options.taskTimeoutMs, 'taskTimeoutMs');
+    // Snapshot options before awaiting any application code.
+    const { signal, timeoutMs, taskTimeoutMs } = options;
     if (!Array.isArray(tasks) || tasks.length === 0) throw new Error('At least one task is required');
     // Validate and snapshot the whole plan before any agent or logger side effects.
     const seen = new Set<string>();
@@ -14,6 +19,7 @@ export class SequentialOrchestrator {
       if (!task) throw new Error('Task is required');
       for (const key of ['id', 'agentId', 'instruction'] as const) requireText(task[key], `Task ${key}`);
       if (typeof task.input !== 'string') throw new Error('Task input must be a string');
+      validateTimeout(task.timeoutMs, 'Task timeoutMs');
       if (seen.has(task.id)) throw new Error(`Duplicate task: ${task.id}`);
       if (task.handoffFrom !== undefined && !seen.has(task.handoffFrom)) throw new Error(`Handoff must reference an earlier task: ${task.handoffFrom}`);
       const agent = this.registry.get(task.agentId);
@@ -27,47 +33,80 @@ export class SequentialOrchestrator {
     };
     const results: TaskResult[] = [];
     const outputs = new Map<string, string>();
-    let failed = false;
-    emit({ type: 'run.started' });
-    for (const { task, agent } of plan) {
-      const identity = { taskId: task.id, agentId: task.agentId };
-      if (failed) {
-        results.push({ ...identity, status: 'skipped', reason: 'An earlier task failed' });
-        emit({ ...identity, type: 'task.skipped' });
-        continue;
+    let status: ExecutionResult['status'] = 'succeeded';
+    const run = new ExecutionControl({ ...(signal ? { signal } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) }, 'run');
+    try {
+      emit({ type: 'run.started' });
+      for (const { task, agent } of plan) {
+        const identity = { taskId: task.id, agentId: task.agentId };
+        if (status !== 'succeeded') {
+          const reason = status === 'failed' ? 'An earlier task failed' : `An earlier task was ${status}`;
+          results.push({ ...identity, status: 'skipped', reason });
+          emit({ ...identity, type: 'task.skipped' });
+          continue;
+        }
+        const budget = task.timeoutMs ?? taskTimeoutMs;
+        const control = new ExecutionControl({ signal: run.signal, ...(budget !== undefined ? { timeoutMs: budget } : {}) }, 'task');
+        let result: TaskResult;
+        let stage: 'execution' | 'verification' = 'execution';
+        let output: string | undefined;
+        let verification: Verification | undefined;
+        try {
+          // Logging remains outside task-error catches: sink failures always reject the run.
+          emit({ ...identity, type: 'task.started' });
+          const handoff = task.handoffFrom === undefined ? undefined : outputs.get(task.handoffFrom);
+          if (!control.check() && task.handoffFrom !== undefined) emit({ ...identity, type: 'task.handoff', sourceTaskId: task.handoffFrom });
+          try {
+            output = await control.wait(() => agent.execute(task, handoff, Object.freeze({ signal: control.signal })));
+            if (typeof output !== 'string') throw new Error('Agent output must be a string');
+            control.throwIfStopped();
+            stage = 'verification';
+            verification = await this.verifier.verify(task.acceptanceCriteria, output, { signal: control.signal });
+            control.throwIfStopped();
+            if (verification.status === 'passed') {
+              result = { ...identity, status: 'succeeded', output, verification };
+            } else {
+              result = { ...identity, status: 'failed', failureKind: 'verification', output, verification,
+                error: verification.criteria.filter(c => c.status !== 'passed').map(c => `${c.criterionId}: ${c.reason}`).join('; ') };
+            }
+          } catch (error) {
+            const stop = control.check();
+            if (stop) {
+              result = { ...identity, ...stop, stage, ...(output !== undefined ? { output } : {}), ...(verification ? { verification } : {}) };
+            } else if (stage === 'execution') {
+              result = { ...identity, status: 'failed', failureKind: 'execution', error: error instanceof Error ? error.message : String(error) };
+            } else {
+              // Configuration is prevalidated; an unexpected engine error is not an agent failure.
+              throw error;
+            }
+          }
+          // Final acceptance gate: no awaits or application callbacks between check and commit.
+          const stop = result.status === 'succeeded' ? control.check() : undefined;
+          if (stop) result = { ...identity, ...stop, stage, ...(output !== undefined ? { output } : {}), ...(verification ? { verification } : {}) };
+          if (result.status === 'succeeded') {
+            outputs.set(task.id, result.output);
+            results.push(result);
+            emit({ ...identity, type: 'task.verified' });
+            emit({ ...identity, type: 'task.succeeded' });
+          } else {
+            results.push(result);
+            status = result.status;
+            if (result.status === 'failed') {
+              if (result.failureKind === 'verification') emit({ ...identity, type: 'task.verification_failed', failureKind: 'verification' });
+              emit({ ...identity, type: 'task.failed', failureKind: result.failureKind });
+            } else if (result.status === 'cancelled' || result.status === 'timed_out') {
+              emit({ ...identity, type: result.status === 'cancelled' ? 'task.cancelled' : 'task.timed_out', stage: result.stage, scope: result.scope });
+            }
+          }
+        } finally {
+          control.dispose();
+        }
       }
-      emit({ ...identity, type: 'task.started' });
-      const handoff = task.handoffFrom === undefined ? undefined : outputs.get(task.handoffFrom);
-      if (task.handoffFrom !== undefined) emit({ ...identity, type: 'task.handoff', sourceTaskId: task.handoffFrom });
-      let result: TaskResult;
-      let output: string;
-      try {
-        output = await agent.execute(task, handoff);
-        if (typeof output !== 'string') throw new Error('Agent output must be a string');
-      } catch (error) {
-        failed = true;
-        result = { ...identity, status: 'failed', failureKind: 'execution', error: error instanceof Error ? error.message : String(error) };
-        results.push(result);
-        emit({ ...identity, type: 'task.failed', failureKind: 'execution' });
-        continue;
-      }
-      const verification = await this.verifier.verify(task.acceptanceCriteria, output);
-      if (verification.status === 'passed') {
-        outputs.set(task.id, output);
-        result = { ...identity, status: 'succeeded', output, verification };
-      } else {
-        failed = true;
-        result = { ...identity, status: 'failed', failureKind: 'verification', output, verification,
-          error: verification.criteria.filter(c => c.status !== 'passed').map(c => `${c.criterionId}: ${c.reason}`).join('; ') };
-      }
-      results.push(result);
-      // Keep logger failures outside the agent error boundary.
-      if (result.status === 'succeeded') emit({ ...identity, type: 'task.verified' });
-      else emit({ ...identity, type: 'task.verification_failed', failureKind: 'verification' });
-      emit({ ...identity, type: result.status === 'succeeded' ? 'task.succeeded' : 'task.failed', ...(result.status === 'failed' ? { failureKind: result.failureKind } : {}) });
+      if (status === 'succeeded') status = run.check()?.status ?? status;
+      emit({ type: 'run.finished', status });
+      return { runId, status, results };
+    } finally {
+      run.dispose();
     }
-    const status = failed ? 'failed' : 'succeeded';
-    emit({ type: 'run.finished', status });
-    return { runId, status, results };
   }
 }

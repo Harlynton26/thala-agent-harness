@@ -1,5 +1,6 @@
 import { requireText } from './registry.js';
-import type { AcceptanceCriterion, CriterionResult, Verification, VerificationEvidence, Verifier, VerifierResult } from './types.js';
+import { ExecutionControl } from './execution-control.js';
+import type { AcceptanceCriterion, CriterionResult, ExecutionOptions, Verification, VerificationEvidence, Verifier, VerifierResult } from './types.js';
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -49,34 +50,49 @@ export class VerificationEngine {
   }
 
   /** Independently executable against a candidate output, without an agent or model. */
-  async verify(criteria: readonly AcceptanceCriterion[], output: string): Promise<Verification> {
+  async verify(criteria: readonly AcceptanceCriterion[], output: string, options: ExecutionOptions = {}): Promise<Verification> {
     const plan = this.prepare(criteria);
     if (typeof output !== 'string') throw new Error('Verification output must be a string');
     const results: CriterionResult[] = [];
-    for (const criterion of plan) {
-      const identity = { criterionId: criterion.id, verifierId: criterion.verifierId };
-      let raw: unknown;
-      try {
-        raw = await this.verifiers.get(criterion.verifierId)!.verify(Object.freeze({ criterion, output }));
-      } catch (error) {
-        results.push(Object.freeze({ ...identity, status: 'error', errorCode: 'verifier_error', reason: (error instanceof Error ? error.message : String(error)) || 'Verifier threw an error', evidence: Object.freeze([]) }));
-        continue;
+    const control = new ExecutionControl(options, 'verification');
+    let interrupted = false;
+    try {
+      for (const criterion of plan) {
+        const identity = { criterionId: criterion.id, verifierId: criterion.verifierId };
+        if (interrupted) {
+          results.push(Object.freeze({ ...identity, status: 'skipped', reason: 'Verification was interrupted', evidence: Object.freeze([]) }));
+          continue;
+        }
+        let errorCode: 'verifier_error' | 'invalid_result' = 'verifier_error';
+        try {
+          const raw: unknown = await control.wait(() => this.verifiers.get(criterion.verifierId)!.verify(Object.freeze({ criterion, output, signal: control.signal })));
+          errorCode = 'invalid_result';
+          const checked = checkedResult(raw);
+          control.throwIfStopped();
+          results.push(Object.freeze({ ...identity, status: checked.passed ? 'passed' : 'failed', reason: checked.reason, evidence: checked.evidence }));
+        } catch (error) {
+          const stop = control.check();
+          if (stop) {
+            interrupted = true;
+            results.push(Object.freeze({ ...identity, status: stop.status, reason: stop.reason, evidence: Object.freeze([]) }));
+          } else {
+            results.push(Object.freeze({ ...identity, status: 'error', errorCode, reason: (error instanceof Error ? error.message : String(error)) || 'Verifier threw an error', evidence: Object.freeze([]) }));
+          }
+        }
       }
-      try {
-        const checked = checkedResult(raw);
-        results.push(Object.freeze({ ...identity, status: checked.passed ? 'passed' : 'failed', reason: checked.reason, evidence: checked.evidence }));
-      } catch (error) {
-        results.push(Object.freeze({ ...identity, status: 'error', errorCode: 'invalid_result', reason: error instanceof Error ? error.message : String(error), evidence: Object.freeze([]) }));
-      }
+      const stop = control.check();
+      return Object.freeze({ status: stop?.status ?? (results.every(result => result.status === 'passed') ? 'passed' : 'failed'), criteria: Object.freeze(results), ...(stop ? { interruption: stop } : {}) });
+    } finally {
+      control.dispose();
     }
-    return Object.freeze({ status: results.every(result => result.status === 'passed') ? 'passed' : 'failed', criteria: Object.freeze(results) });
   }
 }
 
 /** Pure, case-sensitive checks; criteria must be chosen by the caller. */
 export const textEqualsVerifier: Verifier = Object.freeze<Verifier>({
   id: 'text.equals',
-  async verify({ criterion, output }): Promise<VerifierResult> {
+  async verify({ criterion, output, signal }): Promise<VerifierResult> {
+    signal?.throwIfAborted();
     const passed = output === criterion.expected;
     return { passed, reason: passed ? 'Output matches expected text exactly' : 'Output differs from expected text', evidence: [{ description: 'Exact text comparison', expected: criterion.expected, actual: output }] };
   },
@@ -84,7 +100,8 @@ export const textEqualsVerifier: Verifier = Object.freeze<Verifier>({
 
 export const textIncludesVerifier: Verifier = Object.freeze<Verifier>({
   id: 'text.includes',
-  async verify({ criterion, output }): Promise<VerifierResult> {
+  async verify({ criterion, output, signal }): Promise<VerifierResult> {
+    signal?.throwIfAborted();
     const passed = output.includes(criterion.expected);
     return { passed, reason: passed ? 'Output contains required text' : 'Output is missing required text', evidence: [{ description: 'Required text comparison', expected: criterion.expected, actual: output }] };
   },
