@@ -1,4 +1,4 @@
-# THALA architecture — Phase 1B
+# THALA architecture — Phase 2A
 
 ## Component boundaries
 
@@ -24,6 +24,8 @@ SequentialOrchestrator ----------------> ExecutionLogger
 ```
 
 The engine imports no UI or provider SDK. Model adapters return text. Agents perform execution only. The application registers trusted verifiers separately and chooses explicit criteria per task. No model-selected verifier or agent-provided verification result is consumed.
+
+CLI integration adds `AdapterAgent -> ModelAdapter -> CliModelAdapter -> SubprocessExecutor`. `CodexCliAdapter` supplies only the optional provider protocol and capability probes; the orchestrator imports no provider implementation. `ModelResponse` may include a bounded `ProcessExecution` report, and agents may return either their existing string output or `{ text, execution }`. That metadata is diagnostic and never authorizes task completion. `AgentExecutionError` carries restricted diagnostic results while keeping error messages free of child output and environment data.
 
 `VerificationEngine` uses a small internal verifier map rather than a plugin framework or separate verifier registry abstraction. Built-in equality and substring verifiers implement the same public `Verifier` contract as custom checks. They are callable directly, or through `VerificationEngine.verify(criteria, output, options)`, without orchestration or models. An internal `ExecutionControl` provides the shared lifecycle guard for run, task, and verification scopes; it is not part of the public barrel exports.
 
@@ -56,13 +58,15 @@ Existing lifecycle event names remain. A verification failure adds `task.verific
 
 Cancellation and expiry add `task.cancelled` and `task.timed_out`, including execution/verification stage and run/task scope. Terminal run statuses are `succeeded`, `failed`, `cancelled`, or `timed_out`. The first terminal task outcome governs skipped tasks; later cancellation does not rewrite a recorded failure. See [reliability semantics](reliability.md) for exact deadline and race behavior.
 
+Phase 2A additionally recognizes trusted subprocess adapter interruption reports with `scope: 'subprocess'`; an engine-owned run/task interruption takes priority. A process exit, a provider's completed-turn event, and even a well-formed candidate are insufficient for success until the independent verifier passes. Default logs never serialize process reports or child output.
+
 Default logs omit prompt content, output, evidence, and exception messages. Returned results provide the diagnostic record; durable evidence storage is not included. Caller-supplied IDs can themselves reveal information. A synchronous logger failure rejects the run immediately, possibly after agent side effects, so caller retries can repeat work.
 
 ## Trust and scope
 
 The orchestrator controls completion, the application controls criteria and verifier implementations, and the agent supplies candidate text. Evidence structure is checked; a custom verifier's truthfulness or actual determinism cannot be enforced by this contract. Built-ins provide reproducible text comparisons only. A satisfied substring criterion does not establish the correctness of the full output.
 
-Everything runs in one process with shared registered instances. Cancellation and deadlines bound waiting for asynchronous work, not the execution of arbitrary synchronous code or external side effects. No isolation, persistent memory, evidence store, external provider, autonomous tool runner, RAG, distributed execution, or UI is introduced. Evidence includes complete output for each built-in check and can increase memory use. Without configured cancellation or deadlines, hanging work remains unbounded.
+Core orchestration runs in one process with shared registered instances; explicitly configured CLI workers run as child processes. Cancellation and deadlines bound waiting and request child termination, not arbitrary synchronous code or external side effects. No OS isolation, persistent memory, evidence store, direct model API, autonomous tool runner, RAG, distributed execution, or UI is introduced. The optional provider-specific CLI adapter requires owner authorization. Evidence can increase memory use. The transport has its own default deadline, but ordinary agents without configured deadlines remain unbounded. See [CLI integration](cli-integration.md) for environment, filesystem, provider-permission, and process-tree limitations.
 
 ## Validation
 

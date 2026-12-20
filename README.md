@@ -2,7 +2,7 @@
 
 A modular, verification-first framework for orchestrating AI agents.
 
-THALA is an independent, open-source TypeScript agent orchestration engine for Node.js. Phase 1B adds cancellation and deadlines to the evidence-based sequential engine. It has no runtime dependencies, graphical interface, provider SDK, or paid API calls. MIT licensed, with owner-approved copyright notice: Copyright (c) 2026 Lynda Speece.
+THALA is an independent, open-source TypeScript agent orchestration engine for Node.js. Phase 2A adds a reusable subprocess adapter and an optional Codex CLI integration to the evidence-based sequential engine. There are no runtime dependencies or provider SDKs. Tests and demonstrations make no model calls. MIT licensed, with owner-approved copyright notice: Copyright (c) 2026 Lynda Speece.
 
 GitHub repository: [Harlynton26/thala-agent-harness](https://github.com/Harlynton26/thala-agent-harness). This reconciled copy is in `outputs/thala-agent-harness`, cloned with its existing history and `origin` intact. The original implementation remains in `outputs/agent-harness`. The validated Phase 1A snapshot is checkpointed locally; no push is authorized. See the [reconciliation review](docs/reconciliation.md) and [historical Phase 0 review](docs/phase-1a-review.md).
 
@@ -15,9 +15,20 @@ npm ci
 npm run typecheck
 npm test
 npm run demo
+npm run demo:cli
 ```
 
 Installation downloads development dependencies. Tests and the demonstration run offline without credentials. Tests compile TypeScript and use Node's built-in test runner. The demo assigns a draft to a planner, verifies its exact mock output, then hands it to a reviewer whose output must meet two explicit criteria. It uses a five-second run budget and one-second task budgets. Collected results and verification evidence are JSON on stdout. Content-free lifecycle events are JSON Lines on stderr.
+
+`npm run demo:cli` launches only the included offline Node.js worker. Two CLI agents exchange an independently verified handoff; results include bounded subprocess diagnostics. It does not launch Codex or any external agent, install software, or contact an AI provider.
+
+## CLI agents
+
+`AdapterAgent` wraps the existing `ModelAdapter` contract. `CliModelAdapter` combines a trusted read-only `CliProtocol` with `SubprocessExecutor`. Applications explicitly select an absolute executable, structured arguments, and exact approved working directories. Prompts should be sent on stdin. There is no shell-string execution or implicit executable lookup.
+
+The optional `CodexCliAdapter` sends tasks only when constructed with `allowProviderCalls: true`, reflecting prior owner approval. It probes version/help first, fixes the task sandbox to `read-only`, parses JSONL as untrusted candidate data, and preserves provider permission controls. No approval-bypass, trust-granting, rule-skipping, or automatic-approval flags are added. No live provider execution was approved or performed in this phase.
+
+See [CLI integration and limitations](docs/cli-integration.md) for the full configuration, environment policy, checked Codex versions, Windows behavior, termination limits, and extension points for Gemini CLI, Claude Code, and future model APIs.
 
 ## Verification API
 
@@ -63,9 +74,9 @@ Reports record criterion and verifier IDs, per-criterion status, reasons, and ev
 
 The engine validates and snapshots the entire plan before logging or execution. Invalid tasks, agents, criteria, or verifier references reject the promise without executing work. Task input and output remain strings. An optional `handoffFrom` names an earlier task; only successfully verified output is handed off.
 
-Results retain `succeeded`, `failed`, and `skipped` task statuses and add `cancelled` and `timed_out`. Failed tasks distinguish `failureKind: 'execution'` from `failureKind: 'verification'`. Verification failures preserve candidate output and the full report. Execution errors never invoke verification. Failure, cancellation, or expiry stops further task execution and marks remaining tasks skipped. Logger failures still reject the run, and may happen after agent side effects.
+Results retain `succeeded`, `failed`, `skipped`, `cancelled`, and `timed_out` task statuses. Failed tasks distinguish `failureKind: 'execution'` from `failureKind: 'verification'`. Verification failures preserve candidate output and the full report. CLI agents can additionally return a structured response with subprocess metadata; ordinary string-returning agents still work. Execution errors never invoke verification. Failure, cancellation, or expiry stops further task execution and marks remaining tasks skipped. Logger failures still reject the run, and may happen after agent side effects.
 
-Lifecycle logs include run/task/agent IDs and failure classification. Evidence, prompts, outputs, and error strings remain in returned results rather than default logs; applications decide whether to retain those potentially sensitive values. No persistent store is implemented.
+Lifecycle logs include run/task/agent IDs and failure classification. Evidence, prompts, output, subprocess diagnostics, arguments, and environment values are excluded from default logs. Returned results may contain sensitive output; applications control access and must redact before logging them elsewhere. No persistent store is implemented.
 
 ## Cancellation and deadlines
 
@@ -101,17 +112,27 @@ src/
   verification.ts   Criterion validation, verification engine, deterministic checks
   logging.ts        JSON Lines and in-memory sinks
   mock.ts           Offline model adapter and agents
+  adapter-agent.ts  Provider-neutral adapter bridge and diagnostic errors
+  subprocess.ts     Bounded native subprocess transport
+  cli-adapter.ts    Reusable CLI protocol adapter
+  codex-cli.ts      Optional read-only Codex integration
   index.ts          Public exports
 examples/demo.ts    Two-agent demonstration with evidence
+examples/cli-demo.ts Offline subprocess demonstration
+examples/offline-cli-worker.ts
 test/
   engine.test.ts
   verification.test.ts
   reliability.test.ts
+  subprocess.test.ts
+  codex-cli.test.ts
+  fixtures/cli-fixture.ts
 docs/
   architecture.md
   phase-1a-review.md
   reconciliation.md
   reliability.md
+  cli-integration.md
 ```
 
 The `.gitignore` excludes credentials, environment files, local state, logs, dependencies, and generated artifacts. The dependency lockfile is included. No remote or commit is created by the run commands.
@@ -128,4 +149,4 @@ Verifiers are trusted application code. Structural evidence validation cannot es
 
 Without a deadline or caller cancellation, a hanging agent or verifier still blocks the run. Non-cooperative work can continue after the harness stops waiting and can keep the process alive. There are no retries, persistence, process isolation, or size limits. Evidence can duplicate output per criterion and increase memory use. Registered agents and verifiers are shared instances; overlapping runs require reentrant implementations. The demo stream sink does not guarantee durable writes or implement backpressure management.
 
-There are no external AI providers, RAG, persistent memory, autonomous tools, UI, distributed workers, or added runtime dependencies. Recommended future work is stronger domain-specific deterministic verifiers and explicit resource ownership contracts. Phase 1B follows local Phase 1A checkpoint `0306c83`. The owner has approved the MIT license; GitHub publication is not authorized.
+There are no direct model API integrations, RAG, persistent memory, automatic retries, UI, distributed workers, or added runtime dependencies. The Codex CLI adapter is optional and disabled for task submission until explicit owner approval. Working-directory approval is not an OS sandbox; read-only enforcement depends on the selected agent and its provider controls. Windows termination covers only the direct child. Recommended future work includes vetted read-only protocols for other CLIs, stronger domain-specific verifiers, and OS-backed process containment. Phase 1A and Phase 1B are preserved in local checkpoints `0306c83` and `8e7e900`. GitHub publication is not authorized.
