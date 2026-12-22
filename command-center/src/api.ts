@@ -1,4 +1,15 @@
 import type { Snapshot, WorkflowId } from '../server/contracts.js';
+import type { LocalStatus, WorkspaceFile, WorkspaceListing } from '../server/local-contracts.js';
+export interface LocalClient {
+  status(): Promise<LocalStatus>;
+  connectWorkspace(id: string): Promise<LocalStatus>;
+  disconnectWorkspace(): Promise<LocalStatus>;
+  list(path: string): Promise<WorkspaceListing>;
+  read(path: string): Promise<WorkspaceFile>;
+  connectPreview(id: string): Promise<LocalStatus>;
+  disconnectPreview(): Promise<LocalStatus>;
+  checkPreview(): Promise<LocalStatus>;
+}
 export interface CenterClient {
   connect(signal: AbortSignal, snapshot: (value: Snapshot) => void): Promise<void>;
   start(workflow: WorkflowId): Promise<void>;
@@ -6,6 +17,7 @@ export interface CenterClient {
   configure(configuration: unknown): Promise<void>;
   intervene(roomId: string, boundaryId: string, note: string): Promise<void>;
   select(id: string): Promise<void>;
+  readonly local?: LocalClient;
 }
 export function parseSnapshot(value: unknown): Snapshot {
   if (!value || typeof value !== 'object' || !('agents' in value) || !Array.isArray(value.agents)
@@ -27,7 +39,17 @@ export function createClient(): CenterClient {
     const response = await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'x-thala-token': token }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error(response.status === 409 ? 'The workflow state changed. Check the event stream and try again.' : 'The local server rejected this operation.');
   }
+  async function local<T>(path: string, body: object): Promise<T> {
+    const response = await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'x-thala-token': token }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error('Local access rejected or unavailable. Check the host approvals and connection.');
+    return await response.json() as T;
+  }
   return {
+    local: {
+      status: () => local('/api/local/status', {}), connectWorkspace: id => local('/api/workspace/connect', { id }), disconnectWorkspace: () => local('/api/workspace/disconnect', {}),
+      list: path => local('/api/workspace/list', { path }), read: path => local('/api/workspace/read', { path }),
+      connectPreview: id => local('/api/preview/connect', { id }), disconnectPreview: () => local('/api/preview/disconnect', {}), checkPreview: () => local('/api/preview/check', {}),
+    },
     async connect(signal, receive) {
       const control = new AbortController();
       const abort = () => control.abort(signal.reason);

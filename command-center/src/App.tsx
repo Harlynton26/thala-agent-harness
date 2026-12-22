@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Snapshot, RoomEntry } from '../server/contracts.js';
 import { createClient, type CenterClient } from './api.js';
 import { duration, label, taskState } from './view-model.js';
+import { LocalAreas } from './LocalAreas.js';
 const defaultClient = createClient();
 const entryLabel = (entry: RoomEntry) => entry.kind === 'message' ? entry.role === 'agent' ? 'Agent response' : 'Task request' : entry.kind === 'handoff' ? 'Handoff content' : entry.kind === 'verification' ? 'Verification' : entry.kind === 'human' ? 'Human boundary' : 'Task event';
 export function App({ client = defaultClient }: { client?: CenterClient }) {
@@ -32,7 +33,7 @@ export function App({ client = defaultClient }: { client?: CenterClient }) {
   const entries = run?.room?.filter(entry => filter === 'all' || (filter === 'messages' ? entry.kind === 'message' || entry.kind === 'handoff' || entry.kind === 'human' : entry.kind === filter)) ?? [];
   return <div className="shell">
     <a className="skip-link" href="#main">Skip to Agent Room</a>
-    <header><a className="brand" href="#main"><svg viewBox="0 0 40 44" aria-hidden="true"><path d="M20 2 37 12v20L20 42 3 32V12Z M20 10v24M11 15v10l9 5 9-5V15"/></svg>THALA</a><nav aria-label="Navigation"><a href="#main">Agent Room</a><a href="#configuration">Configuration</a><a href="#history">History</a></nav><span className={`connection ${connected ? 'online' : ''}`}>{connected ? 'Engine connected' : 'Engine disconnected'}</span><span className="loopback">Local only</span></header>
+    <header><a className="brand" href="#main"><svg viewBox="0 0 40 44" aria-hidden="true"><path d="M20 2 37 12v20L20 42 3 32V12Z M20 10v24M11 15v10l9 5 9-5V15"/></svg>THALA</a><nav aria-label="Navigation"><a href="#main">Agent Room</a><a href="#workspace">Workspace</a><a href="#preview">Preview</a><a href="#configuration">Configuration</a><a href="#history">History</a></nav><span className={`connection ${connected ? 'online' : ''}`}>{connected ? 'Engine connected' : 'Engine disconnected'}</span><span className="loopback">Local only</span></header>
     <main id="main" tabIndex={-1}>
       <div className="page-heading"><h1>Agent Room</h1><span className="mode">{run?.mode === 'live' ? 'LIVE EXECUTION' : 'OFFLINE SIMULATION'}</span></div>
       <p className="muted">Actual task requests, responses, handoffs, and independent verification. No live provider requests are enabled.</p>
@@ -61,6 +62,7 @@ export function App({ client = defaultClient }: { client?: CenterClient }) {
         <section className="panel"><h2>Connections</h2>{snapshot?.connections?.map(item => <div className="connection-row" key={item.id}><strong>{item.provider}</strong><span>{item.mode} · {item.enabled ? 'Enabled' : 'Disabled'}</span><small>{item.permissions} · {item.capabilities.join(', ')}</small></div>) ?? <p>Offline agents enabled. Live integrations disabled.</p>}<p className="small muted">Executables, credentials, and permission policies stay with the host. Configuration cannot grant access.</p></section>
       </aside></div>
       <section className="panel" id="configuration"><h2>Configuration</h2><p className="muted">Define agent names, roles, instructions, host connections, and sequential workflows. Every handoff needs a contract; every task needs established acceptance criteria. Only offline-echo is enabled.</p><details><summary>Edit agents and workflows</summary><label htmlFor="configuration-json">Agent and workflow configuration (JSON)</label><textarea id="configuration-json" spellCheck={false} value={draft} maxLength={65536} onChange={event => { setDirty(true); setDraft(event.target.value); }}/><div className="controls"><button className="primary" disabled={!connected || running || busy || !dirty} onClick={() => void action(async () => { await client.configure(JSON.parse(draft)); setDirty(false); })}>Validate and save</button><button disabled={running || busy || !dirty} onClick={() => { setDirty(false); setDraft(configText); }}>Discard edits</button><span className="small muted">No credentials, executable paths, or permission fields.</span></div></details></section>
+      <LocalAreas client={client.local} connected={connected}/>
       <footer>THALA · Local durable history · No automatic retries</footer>
     </main>
   </div>;

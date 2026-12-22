@@ -4,6 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CommandController } from './controller.js';
 import { strictJson } from '../../dist/src/deterministic.js';
+import type { LocalAccess } from './local-access.js';
 
 class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -51,7 +52,7 @@ async function assets(root: string): Promise<Map<string, { bytes: Buffer; type: 
   return files;
 }
 
-export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController } = {}) {
+export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController; localAccess?: LocalAccess } = {}) {
   const port = options.port ?? 4173;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid local port');
   const controller = options.controller ?? new CommandController();
@@ -62,6 +63,8 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
   let closing = false;
   const server = createServer((req, res) => {
     for (const [key, value] of Object.entries(securityHeaders)) res.setHeader(key, value);
+    const frames = options.localAccess?.frameOrigins() ?? [];
+    res.setHeader('content-security-policy', `${securityHeaders['content-security-policy']}; frame-src ${frames.length ? frames.join(' ') : "'none'"}`);
     void (async () => {
       if (closing) throw new RequestError(503, 'Server is closing');
       if (req.headers.host !== new URL(origin).host) throw new RequestError(403, 'Host is not permitted');
@@ -69,7 +72,7 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
       if ((req.headers.origin !== undefined && req.headers.origin !== origin)
         || (site !== undefined && site !== 'same-origin' && site !== 'none')) throw new RequestError(403, 'Origin is not permitted');
       const path = req.url ?? '';
-      // No query strings, URL decoding, client paths, command strings, or dynamic routing.
+      // Exact routes only: no query strings, URL decoding or dynamic filesystem routing.
       if (req.method === 'GET' && path === '/api/session') {
         reply(res, 200, { token, snapshot: controller.snapshot() }); return;
       }
@@ -101,6 +104,28 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
           res.on('close', () => { clearInterval(heartbeat); res.off('drain', drain); latest = undefined; unsubscribe(); streams.delete(res); });
           send(controller.snapshot());
           return;
+        }
+        const localRoutes = ['/api/local/status', '/api/workspace/connect', '/api/workspace/disconnect', '/api/workspace/list', '/api/workspace/read', '/api/preview/connect', '/api/preview/disconnect', '/api/preview/check'];
+        if (req.method === 'POST' && localRoutes.includes(path)) {
+          if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request is required');
+          if (!options.localAccess) throw new RequestError(503, 'Local access is not configured by the host');
+          const body = await jsonBody(req, 4096); const access = options.localAccess;
+          const fields = path.endsWith('/connect') ? ['id'] : path.endsWith('/list') || path.endsWith('/read') ? ['path'] : [];
+          if (Object.keys(body).sort().join(',') !== fields.join(',') || fields.some(field => typeof body[field] !== 'string')) throw new RequestError(400, 'Unsupported local access fields');
+          try {
+            let value: unknown;
+            switch (path) {
+              case '/api/local/status': value = await access.status(); break;
+              case '/api/workspace/connect': value = await access.connectWorkspace(body.id); break;
+              case '/api/workspace/disconnect': value = await access.disconnectWorkspace(); break;
+              case '/api/workspace/list': value = await access.list(body.path); break;
+              case '/api/workspace/read': value = await access.read(body.path); break;
+              case '/api/preview/connect': value = await access.connectPreview(body.id); break;
+              case '/api/preview/disconnect': value = await access.disconnectPreview(); break;
+              case '/api/preview/check': value = await access.checkPreview(); break;
+            }
+            reply(res, 200, value); return;
+          } catch { throw new RequestError(403, 'Local access rejected: approval, boundary, exclusion, availability, or required storage failed'); }
         }
         if (req.method === 'POST' && ['/api/runs', '/api/runs/current/cancel', '/api/configuration', '/api/runs/current/continue', '/api/history/select'].includes(path)) {
           if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request is required');
@@ -145,6 +170,7 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
       const address = server.address();
       if (!address || typeof address === 'string') { reject(new Error('Loopback bind failed')); return; }
       origin = `http://127.0.0.1:${address.port}`;
+      options.localAccess?.setOwnPort(address.port);
       server.removeListener('error', reject); resolve();
     });
   });
