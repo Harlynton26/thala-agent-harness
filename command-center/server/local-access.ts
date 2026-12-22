@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { lstat, realpath, open, opendir } from 'node:fs/promises';
+import { lstat, realpath, open, opendir, rename, unlink } from 'node:fs/promises';
 import { basename, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
@@ -172,6 +172,56 @@ export class LocalAccess {
   }
   async disconnectWorkspace(): Promise<LocalStatus> { this.persist(null, null); this.generation++; this.previewState = { id: null, origin: null, status: 'disconnected', embedding: 'unknown' }; return this.status(); }
   async disconnectPreview(): Promise<LocalStatus> { this.persist(this.selection.workspace, null); this.generation++; this.previewState = { id: null, origin: null, status: 'disconnected', embedding: 'unknown' }; return this.status(); }
+  /** Host service boundary, never exposed as a client-supplied absolute path. */
+  async changeSnapshot(path: string) {
+    const components = parts(path);
+    if (!components.length || !supported(components.at(-1)!)) throw new Error('Unsupported change target');
+    const parent = await this.checkedPath(components.slice(0, -1).join('/'));
+    if (!(await lstat(parent.path)).isDirectory()) throw new Error('Parent directory required');
+    const absolute = join(parent.path, components.at(-1)!);
+    let text: string | null = null, mode = 0o600, identity: string | null = null;
+    try {
+      const stat = await lstat(absolute, { bigint: true }); mode = Number(stat.mode) & 0o777;
+      const file = await this.read(path); if (file.redacted || file.bytes !== Buffer.byteLength(file.text)) throw new Error('Sensitive or normalized target cannot be changed'); text = file.text;
+      const after = await lstat(absolute, { bigint: true });
+      if (stat.dev !== after.dev || stat.ino !== after.ino || stat.mtimeNs !== after.mtimeNs || stat.mode !== after.mode) throw new Error('File changed during snapshot');
+      identity = signature([String(after.dev), String(after.ino), String(after.mtimeNs), String(after.size), String(after.mode)]);
+    } catch (error) { if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) throw error; }
+    return { workspaceId: parent.root.id, fingerprint: await rootIdentity(parent.root), path, absolute, text, mode, identity,
+      version: text === null ? null : createHash('sha256').update(Buffer.from(text)).digest('hex') };
+  }
+  async writeChange(expected: Awaited<ReturnType<LocalAccess['changeSnapshot']>>, content: string): Promise<void> {
+    const fresh = await this.changeSnapshot(expected.path);
+    if (fresh.workspaceId !== expected.workspaceId || fresh.fingerprint !== expected.fingerprint || fresh.version !== expected.version || fresh.identity !== expected.identity || fresh.absolute !== expected.absolute) throw new Error('Stale change target');
+    // Temp bytes are never agent-selected paths. No rollback: it could overwrite newer human work.
+    const temporary = join(resolve(fresh.absolute, '..'), `.thala-change-${randomUUID()}`);
+    let created = false;
+    try {
+      const handle = await open(temporary, 'wx', fresh.mode); created = true;
+      try { await handle.writeFile(content, 'utf8'); await handle.sync(); } finally { await handle.close(); }
+      const final = await this.changeSnapshot(expected.path);
+      if (final.fingerprint !== expected.fingerprint || final.version !== expected.version || final.identity !== expected.identity || final.absolute !== expected.absolute) throw new Error('Target changed before replacement');
+      if (expected.version === null) {
+        // Exclusive create prevents overwriting a file which appeared after review.
+        const target = await open(fresh.absolute, 'wx', fresh.mode);
+        try { await target.writeFile(content, 'utf8'); await target.sync(); } finally { await target.close(); }
+      } else await rename(temporary, fresh.absolute);
+    } finally { if (created) await unlink(temporary).catch(() => {}); }
+  }
+  async gitRoot(): Promise<string> {
+    const root = (await this.workspaceRoot()).path;
+    const metadata = join(root, '.git'); await chain(metadata);
+    if (!(await lstat(metadata)).isDirectory()) throw new Error('Git metadata must be a local directory');
+    for (const name of ['commondir', 'gitdir', 'objects/info/alternates']) {
+      try { await lstat(join(metadata, name)); throw new Error('Indirect Git metadata is unsupported'); }
+      catch (error) { if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) throw error; }
+    }
+    for (const name of ['config', 'HEAD', 'index', 'objects', 'refs', 'objects/info']) {
+      try { await chain(join(metadata, name)); }
+      catch (error) { if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) throw error; }
+    }
+    return root;
+  }
 }
 function probe(approved: PreviewApproval): Promise<LocalStatus['preview']> {
   const url = new URL(approved.origin); const base = { id: approved.id, origin: approved.origin, embedding: 'unknown' as const };

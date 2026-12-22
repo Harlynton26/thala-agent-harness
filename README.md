@@ -12,7 +12,7 @@ Optional local history preserves execution/verification evidence and reserves ho
 
 ## Local Agent Room
 
-**Workspace and Preview:** browse the approved repository read-only and connect explicitly approved per-workspace localhost servers. The local owner approved `http://127.0.0.1:5173`; the ignored host policy records that grant, while a fresh clone approves no preview ports. Start development servers separately. See [approval setup, boundaries, architecture and limitations](docs/workspace-preview.md). No editing, process-launch endpoint or expanded agent access is provided.
+**Workspace and Preview:** browse the approved repository read-only and connect explicitly approved per-workspace localhost servers. The local owner approved `http://127.0.0.1:5173`; the ignored host policy records that grant, while a fresh clone approves no preview ports. Start development servers separately. See [approval setup, boundaries, architecture and limitations](docs/workspace-preview.md). The viewer stays read-only. A separate [controlled change proposal flow](docs/controlled-changes.md) requires explicit human approval before file writes; CLI permissions stay read-only. No process-launch endpoint or expanded agent access is provided.
 
 The optional React/TypeScript/Vite interface lives in its own `command-center/` package. The core still has zero runtime dependencies and can be used directly without installing the interface. Configure agents and sequential workflows, inspect actual requests/responses and verification in the Agent Room, and continue or cancel at declared review boundaries. The loopback application uses durable local history and enables only offline connections; CLI and HTTP integrations remain disabled.
 

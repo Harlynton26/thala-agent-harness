@@ -470,3 +470,12 @@ footer{
     scroll-behavior:auto!important
   }
 }
+.change-file{margin:20px 0;border-top:1px solid #33516b;padding-top:12px;min-width:0}
+.change-file pre,#changes>div pre{max-height:420px;overflow:auto;white-space:pre;max-width:100%}
+.change-diff span{display:block;min-height:1.5em;white-space:pre-wrap;overflow-wrap:anywhere}
+.change-diff .added{background:#123d35;color:#c7f0da}
+.change-diff .removed{background:#482831;color:#ffdae0}
+.change-diff .context{color:#b3c5d4}
+.approval-check{display:flex;align-items:flex-start;gap:10px;margin:18px 0}
+.approval-check input{width:auto;flex:none;margin-top:5px}
+.digest,.change-file h3{overflow-wrap:anywhere}

@@ -25,7 +25,7 @@ Future projects/ports can be approved with separate explicit entries, each bound
 
 ## Workspace
 
-Choose an approved project and Connect workspace. The UI displays its absolute path and connection status, and lazily lists folders in a navigable hierarchy. Supported UTF-8 text/source files are rendered as plain text in a read-only `<pre>`, including HTML/SVG; they are never executed or interpreted as markup. There is no editing, upload, download, terminal, filesystem mutation or agent-file-access endpoint.
+Choose an approved project and Connect workspace. The UI displays its absolute path and connection status, and lazily lists folders in a navigable hierarchy. Supported UTF-8 text/source files are rendered as plain text in a read-only `<pre>`, including HTML/SVG; they are never executed or interpreted as markup. This viewer has no editing, upload, download, terminal or agent-file-access endpoint. Subsequent [controlled change proposals](controlled-changes.md) use a separate explicit human approval boundary.
 
 Boundary controls:
 
@@ -93,4 +93,4 @@ Validated on Windows with Node v26.12.1:
 
 Screenshots are generated artifacts under `artifacts/workspace-preview/`: `workspace.jpg`, `preview-desktop.jpg`, `preview-mobile.jpg` and `preview-narrow.jpg`. Preview screenshots show an explicitly labeled isolated HTTP fixture on ephemeral ports, not the owner's development server. The owner-approved port 5173 was neither started nor contacted during validation.
 
-The reviewed changes contain no credentials or local approval file. Original benchmark fixtures/baselines, core code, provider permissions, license and package lockfiles are unchanged. The Phase 4A checkpoint is local; the Workspace/Preview implementation remains an uncommitted working-tree change. Nothing was pushed or published. Node 22 and POSIX behavior were not exercised in this Windows session.
+The reviewed changes contain no credentials or local approval file. Original benchmark fixtures/baselines, core code, provider permissions, license and package lockfiles are unchanged. Workspace/Preview was subsequently checkpointed locally as `c0b5449` (Phase 4B). Nothing was pushed or published. Node 22 and POSIX behavior were not exercised in this Windows session. See [controlled change proposals](controlled-changes.md) for the later separate approval-based editing capability.

@@ -1,5 +1,13 @@
 import type { Snapshot, WorkflowId } from '../server/contracts.js';
 import type { LocalStatus, WorkspaceFile, WorkspaceListing } from '../server/local-contracts.js';
+import type { ChangeView, GitInspection } from '../server/change-contracts.js';
+export interface ChangesClient {
+  list(): Promise<ChangeView[]>;
+  offline(): Promise<ChangeView>;
+  apply(id: string, digest: string, paths: string[]): Promise<ChangeView>;
+  gitStatus(): Promise<GitInspection>;
+  gitDiff(path: string): Promise<GitInspection>;
+}
 export interface LocalClient {
   status(): Promise<LocalStatus>;
   connectWorkspace(id: string): Promise<LocalStatus>;
@@ -18,6 +26,7 @@ export interface CenterClient {
   intervene(roomId: string, boundaryId: string, note: string): Promise<void>;
   select(id: string): Promise<void>;
   readonly local?: LocalClient;
+  readonly changes?: ChangesClient;
 }
 export function parseSnapshot(value: unknown): Snapshot {
   if (!value || typeof value !== 'object' || !('agents' in value) || !Array.isArray(value.agents)
@@ -45,6 +54,7 @@ export function createClient(): CenterClient {
     return await response.json() as T;
   }
   return {
+    changes: { list: () => local('/api/changes/list', {}), offline: () => local('/api/changes/offline', {}), apply: (id, digest, paths) => local('/api/changes/apply', { id, digest, paths }), gitStatus: () => local('/api/git/status', {}), gitDiff: path => local('/api/git/diff', { path }) },
     local: {
       status: () => local('/api/local/status', {}), connectWorkspace: id => local('/api/workspace/connect', { id }), disconnectWorkspace: () => local('/api/workspace/disconnect', {}),
       list: path => local('/api/workspace/list', { path }), read: path => local('/api/workspace/read', { path }),

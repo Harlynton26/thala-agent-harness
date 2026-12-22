@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { CommandController } from './controller.js';
 import { strictJson } from '../../dist/src/deterministic.js';
 import type { LocalAccess } from './local-access.js';
+import type { ChangeService } from './changes.js';
 
 class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -52,7 +53,7 @@ async function assets(root: string): Promise<Map<string, { bytes: Buffer; type: 
   return files;
 }
 
-export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController; localAccess?: LocalAccess } = {}) {
+export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController; localAccess?: LocalAccess; changes?: ChangeService } = {}) {
   const port = options.port ?? 4173;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid local port');
   const controller = options.controller ?? new CommandController();
@@ -104,6 +105,24 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
           res.on('close', () => { clearInterval(heartbeat); res.off('drain', drain); latest = undefined; unsubscribe(); streams.delete(res); });
           send(controller.snapshot());
           return;
+        }
+        if (req.method === 'POST' && ['/api/changes/list', '/api/changes/offline', '/api/changes/apply', '/api/git/status', '/api/git/diff'].includes(path)) {
+          if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request is required');
+          if (!options.changes) throw new RequestError(503, 'Change service is not configured');
+          const body = await jsonBody(req, 4096);
+          const fields = path === '/api/changes/apply' ? 'digest,id,paths' : path === '/api/git/diff' ? 'path' : '';
+          if (Object.keys(body).sort().join(',') !== fields) throw new RequestError(400, 'Unsupported change fields');
+          try {
+            const service = options.changes; let value: unknown;
+            if (path === '/api/changes/list') value = await service.list();
+            else if (path === '/api/changes/offline') value = await service.offlineExample();
+            else if (path === '/api/changes/apply') {
+              if (typeof body.id !== 'string' || typeof body.digest !== 'string' || !Array.isArray(body.paths) || body.paths.some(item => typeof item !== 'string')) throw new Error();
+              value = await service.approveAndApply(body.id, body.digest, body.paths);
+            } else if (path === '/api/git/status') value = await service.inspectGit('status');
+            else { if (typeof body.path !== 'string') throw new Error(); value = await service.inspectGit('diff', body.path); }
+            reply(res, 200, value); return;
+          } catch { throw new RequestError(409, 'Change operation rejected or requires reconciliation. Reload proposals and inspect the workspace.'); }
         }
         const localRoutes = ['/api/local/status', '/api/workspace/connect', '/api/workspace/disconnect', '/api/workspace/list', '/api/workspace/read', '/api/preview/connect', '/api/preview/disconnect', '/api/preview/check'];
         if (req.method === 'POST' && localRoutes.includes(path)) {
