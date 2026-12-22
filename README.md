@@ -6,6 +6,10 @@ THALA is an independent, open-source TypeScript agent orchestration engine for N
 
 GitHub repository: [Harlynton26/thala-agent-harness](https://github.com/Harlynton26/thala-agent-harness). This reconciled copy is in `outputs/thala-agent-harness`, cloned with its existing history and `origin` intact. The original implementation remains in `outputs/agent-harness`. The validated Phase 1A snapshot is checkpointed locally; no push is authorized. See the [reconciliation review](docs/reconciliation.md) and [historical Phase 0 review](docs/phase-1a-review.md).
 
+## Durable local execution history
+
+Optional local history preserves execution/verification evidence and reserves host-identified non-repeatable operations before dispatch. Interrupted or ambiguous work requires reconciliation; no automatic retries or exactly-once external guarantee. No runtime dependency was added. See [configuration, failure attribution and recovery boundaries](docs/execution-history.md). Run `npm run demo:history` and `npm run benchmark:history`; benchmark exit 1 retains unresolved original findings.
+
 ## Local Command Center (Phase 3A)
 
 The optional React/TypeScript/Vite interface lives in its own `command-center/` package. The core still has zero runtime dependencies and can be used directly without installing the interface. The local Node server runs only predefined mock workflows; CLI and HTTP integrations are disabled in this application.

@@ -2,6 +2,8 @@
 
 ## Component boundaries
 
+Optional durable execution is a required synchronous sink, configured separately from task plans through `ExecutionPersistence`. The engine writes effective plans, candidate/verification evidence and terminal outcomes through `ExecutionHistory`; `LocalExecutionHistory` implements bounded append-only local files and exclusive non-repeatable-operation reservations using Node built-ins. Host-owned logical IDs span runs; engine-generated run/task/attempt IDs identify individual executions. No persistent state is enabled implicitly in the Command Center. Recovery never replays an ambiguous action. See [storage protocol and trust boundaries](execution-history.md).
+
 ```text
 CLI / application / tests
           |

@@ -21,7 +21,9 @@
     "center": "npm run center:build && npm --prefix command-center start",
     "benchmark": "npm run build && node dist/benchmark/run.js",
     "benchmark:compare": "npm run build && node dist/benchmark/compare.js",
-    "demo:hardening": "npm run build && node dist/examples/hardening-demo.js"
+    "demo:hardening": "npm run build && node dist/examples/hardening-demo.js",
+    "demo:history": "npm run build && node dist/examples/history-demo.js",
+    "benchmark:history": "npm run build && node dist/benchmark/history-compare.js"
   },
   "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.9.3" }
 }

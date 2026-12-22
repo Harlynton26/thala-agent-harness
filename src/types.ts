@@ -36,7 +36,7 @@ export interface RunOptions extends ExecutionOptions {
   readonly taskTimeoutMs?: number;
 }
 
-export interface ExecutionContext { readonly signal: AbortSignal }
+export interface ExecutionContext { readonly signal: AbortSignal; readonly runId?: string; readonly taskExecutionId?: string; readonly attemptId?: string; readonly logicalOperationId?: string }
 export interface Interruption {
   readonly status: 'cancelled' | 'timed_out';
   readonly scope: 'run' | 'task' | 'verification' | 'subprocess' | 'http';
@@ -200,7 +200,7 @@ export type TaskResult = (
   | { readonly taskId: string; readonly agentId: string; readonly status: 'failed'; readonly failureKind: 'handoff'; readonly sourceTaskId: string; readonly verification: Verification; readonly error: string }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'cancelled' | 'timed_out'; readonly scope: Interruption['scope']; readonly reason: string; readonly stage: 'execution' | 'verification'; readonly output?: string; readonly verification?: Verification }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'skipped'; readonly reason: string }
-  ) & { readonly execution?: ExecutionMetadata; readonly usage?: TokenUsage; readonly handoffVerification?: Verification };
+  ) & { readonly execution?: ExecutionMetadata; readonly usage?: TokenUsage; readonly handoffVerification?: Verification; readonly taskExecutionId?: string; readonly attemptId?: string; readonly logicalOperationId?: string };
 
 export interface ExecutionResult {
   readonly runId: string;
@@ -216,6 +216,9 @@ export interface ExecutionEvent {
   readonly taskId?: string;
   readonly agentId?: string;
   readonly sourceTaskId?: string;
+  readonly taskExecutionId?: string;
+  readonly attemptId?: string;
+  readonly logicalOperationId?: string;
   readonly status?: ExecutionResult['status'];
   readonly failureKind?: 'execution' | 'verification' | 'handoff';
   readonly stage?: 'execution' | 'verification';

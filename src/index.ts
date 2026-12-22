@@ -1,4 +1,5 @@
 export * from './types.js';
+export * from './history.js';
 export * from './registry.js';
 export * from './logging.js';
 export * from './orchestrator.js';

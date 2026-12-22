@@ -1,4 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { checkedOperation, OperationBlockedError } from './history.js';
+import type { ExecutionIdentity, ExecutionPersistence, LogicalOperation } from './history.js';
 import { AgentRegistry, requireText } from './registry.js';
 import { VerificationEngine } from './verification.js';
 import { ExecutionControl, validateOptions, validateTimeout } from './execution-control.js';
@@ -7,10 +9,27 @@ import { checkedAgentResult } from './agent-result.js';
 import { TaskPolicies } from './task-policy.js';
 import type { ExecutionEvent, ExecutionLogger, ExecutionMetadata, ExecutionResult, OrchestrationPolicy, RunOptions, TaskResult, TaskSpec, TokenUsage, Verification } from './types.js';
 
+function requireSynchronousStorage(action: () => void): void {
+  const returned: unknown = action();
+  if (returned !== undefined) {
+    if (returned instanceof Promise) void returned.catch(() => {});
+    throw new Error('Required storage must complete synchronously');
+  }
+}
+
 export class SequentialOrchestrator {
   private readonly policies: TaskPolicies;
-  constructor(private readonly registry: AgentRegistry, private readonly logger: ExecutionLogger, private readonly verifier: VerificationEngine, policy?: OrchestrationPolicy) {
+  private readonly operations = new Map<string, LogicalOperation>();
+  private readonly persistence: ExecutionPersistence | undefined;
+  constructor(private readonly registry: AgentRegistry, private readonly logger: ExecutionLogger, private readonly verifier: VerificationEngine, policy?: OrchestrationPolicy, persistence?: ExecutionPersistence) {
     this.policies = new TaskPolicies(verifier, policy);
+    if (persistence !== undefined) {
+      if (!persistence || Object.getPrototypeOf(persistence) !== Object.prototype || Object.values(Object.getOwnPropertyDescriptors(persistence)).some(item => !('value' in item)) || Object.keys(persistence).some(key => !['history', 'operations'].includes(key))) throw new Error('Invalid execution persistence configuration');
+      if (typeof persistence.history?.record !== 'function' || typeof persistence.history?.reserve !== 'function' || !persistence.operations || Object.getPrototypeOf(persistence.operations) !== Object.prototype) throw new Error('Invalid execution persistence configuration');
+      if (Object.values(Object.getOwnPropertyDescriptors(persistence.operations)).some(item => !('value' in item))) throw new Error('Invalid execution persistence operation mapping');
+      for (const [id, value] of Object.entries(persistence.operations)) this.operations.set(id, checkedOperation(value));
+      this.persistence = Object.freeze({ history: persistence.history, operations: Object.freeze(Object.fromEntries(this.operations)) });
+    }
   }
 
   async run(tasks: readonly TaskSpec[], options: RunOptions = {}): Promise<ExecutionResult> {
@@ -34,11 +53,19 @@ export class SequentialOrchestrator {
       const agent = this.registry.get(task.agentId);
       seen.add(task.id);
       const requirements = this.policies.prepare(task);
-      return { task: Object.freeze({ ...task, acceptanceCriteria: requirements.acceptanceCriteria, ...(requirements.handoffContract.length ? { handoffContract: requirements.handoffContract } : {}) }), agent, requirements };
+      const operation = this.operations.get(task.id);
+      if (this.persistence && !operation) throw new Error('Persistent execution requires a host repeatability declaration for every task');
+      return { task: Object.freeze({ ...task, acceptanceCriteria: requirements.acceptanceCriteria, ...(requirements.handoffContract.length ? { handoffContract: requirements.handoffContract } : {}) }), agent, requirements, operation, taskExecutionId: randomUUID(), attemptId: randomUUID() };
     });
     const runId = randomUUID();
     let loggerFailed = false;
+    let storageFailed = false;
+    const persist = (kind: string, identity: ExecutionIdentity, payload: unknown): void => {
+      try { if (this.persistence) requireSynchronousStorage(() => this.persistence!.history.record(kind, identity, payload)); }
+      catch { storageFailed = true; throw new Error('Required execution history storage failed; dispatch and handoff blocked'); }
+    };
     const emit = (event: Omit<ExecutionEvent, 'timestamp' | 'runId'>): void => {
+      persist('execution.event', { runId }, event);
       try { this.logger.log(Object.freeze({ ...event, timestamp: new Date().toISOString(), runId })); }
       catch (error) { loggerFailed = true; throw error; }
     };
@@ -47,12 +74,15 @@ export class SequentialOrchestrator {
     let status: ExecutionResult['status'] = 'succeeded';
     const run = new ExecutionControl({ ...(signal ? { signal } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) }, 'run');
     try {
+      persist('run.prepared', { runId }, { plan: plan.map(({ task, requirements, operation, taskExecutionId, attemptId }) => ({ task, requirements, operation, taskExecutionId, attemptId })) });
       emit({ type: 'run.started' });
-      for (const { task, agent, requirements } of plan) {
-        const identity = { taskId: task.id, agentId: task.agentId };
+      for (const { task, agent, requirements, operation, taskExecutionId, attemptId } of plan) {
+        const identity = { taskId: task.id, agentId: task.agentId, ...(this.persistence ? { taskExecutionId, attemptId } : {}), ...(operation ? { logicalOperationId: operation.logicalOperationId } : {}) };
+        const durableIdentity: ExecutionIdentity = { runId, taskExecutionId, attemptId, ...(operation ? { logicalOperationId: operation.logicalOperationId } : {}) };
         if (status !== 'succeeded') {
           const reason = status === 'failed' ? 'An earlier task failed' : `An earlier task was ${status}`;
           results.push({ ...identity, status: 'skipped', reason });
+          persist('task.outcome', durableIdentity, results.at(-1));
           emit({ ...identity, type: 'task.skipped' });
           continue;
         }
@@ -73,20 +103,33 @@ export class SequentialOrchestrator {
           try {
             if (task.handoffFrom !== undefined && task.handoffContract) {
               stage = 'verification';
+              persist('task.handoff_check_started', durableIdentity, { sourceTaskId: task.handoffFrom });
               const checked = await this.verifier.verify(task.handoffContract, handoff ?? '', { signal: control.signal, subject: 'handoff', identity: { runId, taskId: task.id, sourceTaskId: task.handoffFrom }, requireDeterministic: requirements.requireDeterministic, requireReferences: requirements.requireReferences });
               handoffVerification = checked;
+              persist('task.handoff_evidence', durableIdentity, checked);
               control.throwIfStopped();
               if (handoff === undefined || checked.status !== 'passed') { handoffFailure = checked; throw new Error('Required handoff contract was not independently established'); }
               emit({ ...identity, type: 'task.handoff_verified', sourceTaskId: task.handoffFrom });
               stage = 'execution';
             }
+            control.throwIfStopped();
+            if (operation && this.persistence) {
+              const fingerprint = createHash('sha256').update(JSON.stringify({ task, requirements, handoff: handoff ?? null })).digest('hex');
+              try { requireSynchronousStorage(() => this.persistence!.history.reserve(durableIdentity, operation, fingerprint)); }
+              catch (error) { if (error instanceof OperationBlockedError) { persist('operation.blocked', durableIdentity, { code: error.code }); throw error; } storageFailed = true; throw new Error('Required operation reservation storage failed'); }
+            }
+            control.throwIfStopped();
+            persist('task.dispatch', durableIdentity, { taskId: task.id, agentId: task.agentId, repeatability: operation?.repeatability ?? 'uncontrolled' });
             if (!control.check() && task.handoffFrom !== undefined) emit({ ...identity, type: 'task.handoff', sourceTaskId: task.handoffFrom });
-            const candidate = await control.wait(() => agent.execute(task, handoff, Object.freeze({ signal: control.signal })));
+            const candidate = await control.wait(() => agent.execute(task, handoff, Object.freeze({ signal: control.signal, ...durableIdentity })));
             const normalized = checkedAgentResult(candidate);
             output = normalized.text; execution = normalized.execution; usage = normalized.usage;
+            persist('task.candidate', durableIdentity, { output, execution, usage });
             control.throwIfStopped();
             stage = 'verification';
+            persist('task.verification_started', durableIdentity, { acceptanceCriteria: task.acceptanceCriteria });
             verification = await this.verifier.verify(task.acceptanceCriteria, output, { signal: control.signal, identity: { runId, taskId: task.id }, requireDeterministic: requirements.requireDeterministic, requireReferences: requirements.requireReferences });
+            persist('task.verification', durableIdentity, verification);
             control.throwIfStopped();
             if (verification.status === 'passed') {
               result = { ...identity, status: 'succeeded', output, verification };
@@ -95,7 +138,7 @@ export class SequentialOrchestrator {
                 error: verification.criteria.filter(c => c.status !== 'passed').map(c => `${c.criterionId}: ${c.reason}`).join('; ') };
             }
           } catch (error) {
-            if (loggerFailed) throw error; // Required audit failures are never task outcomes.
+            if (loggerFailed || storageFailed) throw error; // Required audit failures are never task outcomes.
             if (error instanceof AgentExecutionError) { execution = error.execution; usage = error.usage; }
             const stop = control.check();
             if (stop) {
@@ -118,6 +161,12 @@ export class SequentialOrchestrator {
           if (execution) result = { ...result, execution };
           if (usage) result = { ...result, usage };
           if (handoffVerification && !(result.status === 'failed' && result.failureKind === 'handoff')) result = { ...result, handoffVerification };
+          persist('task.outcome', durableIdentity, result);
+          const stoppedAfterStorage = result.status === 'succeeded' ? control.check() : undefined;
+          if (stoppedAfterStorage) {
+            result = { ...identity, ...stoppedAfterStorage, stage, ...(output !== undefined ? { output } : {}), ...(verification ? { verification } : {}) };
+            persist('task.acceptance_revoked', durableIdentity, result);
+          }
           if (result.status === 'succeeded') {
             outputs.set(task.id, result.output);
             results.push(result);
@@ -139,7 +188,14 @@ export class SequentialOrchestrator {
         }
       }
       if (status === 'succeeded') status = run.check()?.status ?? status;
+      persist('run.outcome', { runId }, { status, results });
       emit({ type: 'run.finished', status });
+      persist('run.closed', { runId }, { status });
+      const stoppedDuringClosure = status === 'succeeded' ? run.check() : undefined;
+      if (stoppedDuringClosure) {
+        status = stoppedDuringClosure.status;
+        persist('run.acceptance_revoked', { runId }, { ...stoppedDuringClosure, results });
+      }
       return { runId, status, results };
     } finally {
       run.dispose();

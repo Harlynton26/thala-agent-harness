@@ -1,2 +1,3 @@
 # Preserve the original benchmark artifact bytes across Windows checkouts.
 benchmark/baselines/phase-3b/* -text
+benchmark/baselines/phase-3c1/* -text
