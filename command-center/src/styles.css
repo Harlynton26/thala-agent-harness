@@ -1506,3 +1506,8 @@ footer {
     scroll-behavior:auto!important
   }
 }
+
+/* Engine uncertainty and handoff failures are never styled as verified. */
+.verdict.review_required > strong { color: var(--gold); }
+.agent-card.handoff-failed .agent-state { color: var(--red); }
+.agent-card.handoff-failed .node-dot { background: var(--red); }

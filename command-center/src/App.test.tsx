@@ -83,6 +83,13 @@ describe('Command Center interface', () => {
     expect(screen.getByText('PATTERN: STABLE')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Inspect NAUTILUS' }).getAttribute('aria-pressed')).toBe('true');
   });
+  it('shows human-review uncertainty without presenting a verified criterion', async () => {
+    const value = running(); value.run!.status = 'failed';
+    value.run!.result = { runId: 'fixture', status: 'failed', results: [{ taskId: 'survey', agentId: 'oracle', status: 'failed', failureKind: 'verification', output: 'Candidate', error: 'Independent evidence unavailable; human review needed', verification: { status: 'review_required', criteria: [{ criterionId: 'exact', verifierId: 'text.equals', status: 'review_required', reason: 'Independent evidence unavailable; human review needed', evidence: [] }] } }] };
+    harness(value);
+    expect(await screen.findByText('Human review required')).toBeTruthy();
+    expect(screen.queryByText('✓ Criterion passed')).toBe(null);
+  });
   it('announces operation failures without pretending execution succeeded', async () => {
     const h = harness(); await screen.findByText('Engine connected');
     vi.mocked(h.client.start).mockRejectedValueOnce(new Error('The local server rejected this operation.'));

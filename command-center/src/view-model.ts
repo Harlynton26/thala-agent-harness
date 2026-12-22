@@ -16,6 +16,6 @@ export function taskState(snapshot: Snapshot, taskId: string): string {
   return events.some(item => item.type === 'task.started') ? 'running' : 'registered';
 }
 export function label(value: string): string {
-  const labels: Record<string, string> = { registered: 'Registered', running: 'Executing', succeeded: 'Verified', failed: 'Failed', 'verification-failed': 'Verification failed', 'execution-failed': 'Execution failed', skipped: 'Skipped', cancelled: 'Cancelled', timed_out: 'Timed out', error: 'Engine error' };
+  const labels: Record<string, string> = { registered: 'Registered', running: 'Executing', succeeded: 'Verified', failed: 'Failed', 'verification-failed': 'Verification failed', 'execution-failed': 'Execution failed', 'handoff-failed': 'Handoff failed', review_required: 'Human review required', skipped: 'Skipped', cancelled: 'Cancelled', timed_out: 'Timed out', error: 'Engine error' };
   return labels[value] ?? value;
 }

@@ -46,6 +46,12 @@ Run `npm run benchmark` for 32 fixed offline scenarios, three isolated repetitio
 
 Phase 3A and its reviewed connection recovery are checkpointed locally as `a15291f`; reconnect is manual and does not replay workflows. Keep the local server process running while using the interface.
 
+## Verification and handoff hardening (Phase 3C.1)
+
+Host-owned task policies can require established criteria and receiver handoff contracts. Explicit decimal, normalization and closed-schema verifiers avoid implicit semantic guesses. Evidence is bound to its observed subject and carries engine-generated provenance; unavailable evidence and opaque predicates require human review under strict policies. Legacy custom verifiers remain an explicitly unattested trust boundary.
+
+Run `npm run demo:hardening` and `npm run benchmark:compare`. The comparison preserves original cases and reports remaining false acceptances/rejections and operational failures; exit 1 is expected while findings remain. The immutable Phase 3B baseline is checkpointed as `5013bc7` under `benchmark/baselines/phase-3b`. See [hardening API, root causes, limits and results](docs/verification-hardening.md).
+
 ## HTTP model adapters
 
 `HttpTransport` separates HTTP delivery from provider-specific encoding. `HttpModelAdapter` owns authorization, environment-only authentication, request/response bounds, deadlines, cancellation, and safe errors. `OpenAIAdapter` supplies the text-only Responses API protocol. `AdapterAgent` works with either CLI or HTTP adapters; the engine remains independent of providers.
