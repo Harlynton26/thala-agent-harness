@@ -1,0 +1,84 @@
+import type { Snapshot, WorkflowId } from '../server/contracts.js';
+export interface CenterClient {
+  connect(signal: AbortSignal, snapshot: (value: Snapshot) => void): Promise<void>;
+  start(workflow: WorkflowId): Promise<void>;
+  cancel(): Promise<void>;
+}
+export function parseSnapshot(value: unknown): Snapshot {
+  if (!value || typeof value !== 'object' || !('agents' in value) || !Array.isArray(value.agents)
+    || !('workflows' in value) || !Array.isArray(value.workflows) || !('run' in value)) throw new Error('Invalid local engine snapshot');
+  return value as Snapshot;
+}
+/** Fetch streaming allows a header token; credentials never enter a URL or localStorage. */
+export function createClient(): CenterClient {
+  let token = '';
+  async function post(path: string, body: object): Promise<void> {
+    const response = await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'x-thala-token': token }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error(response.status === 409 ? 'The workflow state changed. Check the event stream and try again.' : 'The local server rejected this operation.');
+  }
+  return {
+    async connect(signal, receive) {
+      const control = new AbortController();
+      const abort = () => control.abort(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
+      if (signal.aborted) abort();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+      const arm = (ms: number) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => control.abort(new Error('Local connection stalled. Reconnect to refresh the engine state.')), ms);
+      };
+      // Native fetch observes abort; this guard also bounds non-cooperative test transports.
+      const wait = <T>(pending: Promise<T>): Promise<T> => new Promise((resolve, reject) => {
+        const stopped = () => { control.signal.removeEventListener('abort', stopped); reject(control.signal.reason); };
+        control.signal.addEventListener('abort', stopped, { once: true });
+        if (control.signal.aborted) stopped();
+        pending.then(value => { control.signal.removeEventListener('abort', stopped); resolve(value); }, reason => { control.signal.removeEventListener('abort', stopped); reject(reason); });
+      });
+      try {
+      arm(5000);
+      const session = await wait(fetch('/api/session', { signal: control.signal, credentials: 'omit', cache: 'no-store' }));
+      if (!session.ok) throw new Error('Local session unavailable.');
+      const body: unknown = await wait(session.json());
+      if (!body || typeof body !== 'object' || !('token' in body) || typeof body.token !== 'string' || !('snapshot' in body)) throw new Error('Invalid local session.');
+      control.signal.throwIfAborted();
+      token = body.token;
+      parseSnapshot(body.snapshot); // Session availability is not stream readiness.
+      const response = await wait(fetch('/api/events', { signal: control.signal, credentials: 'omit', headers: { 'x-thala-token': token }, cache: 'no-store' }));
+      if (!response.ok || !response.body || !response.headers.get('content-type')?.startsWith('text/event-stream')) throw new Error('Event stream unavailable.');
+      reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8', { fatal: true });
+      let buffer = '';
+      let ready = false;
+        while (true) {
+          const chunk = await wait(reader.read());
+          if (chunk.done) throw new Error('Event stream disconnected. Reconnect to refresh the engine state.');
+          // Before the initial snapshot, heartbeats cannot extend handshake readiness.
+          if (ready) arm(45000); // Server heartbeat is 20s; allow normal scheduling jitter.
+          buffer += decoder.decode(chunk.value, { stream: true });
+          let boundary: number;
+          while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+            if (boundary > 131072) throw new Error('Event stream exceeded its limit.');
+            const frame = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
+            if (!frame.startsWith('event: snapshot\ndata: ')) continue;
+            receive(parseSnapshot(JSON.parse(frame.slice('event: snapshot\ndata: '.length))));
+            ready = true;
+            arm(45000);
+          }
+          if (buffer.length > 131072) throw new Error('Event stream exceeded its limit.');
+        }
+      } catch (error) {
+        if (control.signal.aborted) throw control.signal.reason;
+        if (error instanceof TypeError) throw new Error('Local engine unreachable. Start npm run center, then reconnect.');
+        throw error;
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', abort);
+        control.abort();
+        if (reader) { void reader.cancel().catch(() => {}); try { reader.releaseLock(); } catch { /* Pending native read is being aborted. */ } }
+      }
+    },
+    start: workflow => post('/api/runs', { workflow }),
+    cancel: () => post('/api/runs/current/cancel', {}),
+  };
+}

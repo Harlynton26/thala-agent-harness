@@ -6,6 +6,21 @@ THALA is an independent, open-source TypeScript agent orchestration engine for N
 
 GitHub repository: [Harlynton26/thala-agent-harness](https://github.com/Harlynton26/thala-agent-harness). This reconciled copy is in `outputs/thala-agent-harness`, cloned with its existing history and `origin` intact. The original implementation remains in `outputs/agent-harness`. The validated Phase 1A snapshot is checkpointed locally; no push is authorized. See the [reconciliation review](docs/reconciliation.md) and [historical Phase 0 review](docs/phase-1a-review.md).
 
+## Local Command Center (Phase 3A)
+
+The optional React/TypeScript/Vite interface lives in its own `command-center/` package. The core still has zero runtime dependencies and can be used directly without installing the interface. The local Node server runs only predefined mock workflows; CLI and HTTP integrations are disabled in this application.
+
+```sh
+npm ci
+npm ci --prefix command-center
+npm run center:test
+npm run center
+```
+
+Open **http://127.0.0.1:4173** using that exact address. `npm run center` builds both packages and starts the loopback-only server. Stop it with Ctrl+C. Launch the signal survey for three independently verified tasks and two handoffs, or select the verification challenge to observe an incorrect nonempty response fail acceptance and block the final agent. Cancel run uses the engine's AbortSignal, including during verification. These are offline simulations, with actual engine events and measured durations rather than live provider executions.
+
+See [Command Center architecture, security boundaries, testing, and limitations](docs/command-center.md). Phase 2B was validated and checkpointed locally as `226c021` before this work; nothing has been pushed.
+
 ## Run and test
 
 Use Node.js 22 or newer and npm. From this directory:
@@ -169,4 +184,4 @@ Verifiers are trusted application code. Structural evidence validation cannot es
 
 Without a deadline or caller cancellation, a hanging agent or verifier still blocks the run. Non-cooperative work can continue after the harness stops waiting and can keep the process alive. There are no retries, persistence, process isolation, or size limits. Evidence can duplicate output per criterion and increase memory use. Registered agents and verifiers are shared instances; overlapping runs require reentrant implementations. The demo stream sink does not guarantee durable writes or implement backpressure management.
 
-There is no RAG, persistent memory, automatic retry system, UI, distributed worker, or added runtime dependency. Both live CLI and live HTTP model use require explicit owner authorization. HTTP behavior is validated only with offline fixtures; actual provider compatibility, credentials, quotas, parameter support, and billing remain untested. Cancellation cannot guarantee that a provider stops computation or incurs no cost. Working-directory approval is not an OS sandbox; CLI permissions and Windows direct-child/POSIX best-effort termination limitations are unchanged. Phase 1A, Phase 1B, and Phase 2A are preserved in local checkpoints `0306c83`, `8e7e900`, and `364f53f`. GitHub publication is not authorized.
+There is no RAG, persistent memory, automatic retry system, distributed worker, or added core runtime dependency. Both live CLI and live HTTP model use require explicit owner authorization. HTTP behavior is validated only with offline fixtures; actual provider compatibility, credentials, quotas, parameter support, and billing remain untested. Cancellation cannot guarantee that a provider stops computation or incurs no cost. Working-directory approval is not an OS sandbox; CLI permissions and Windows direct-child/POSIX best-effort termination limitations are unchanged. Phase 1A, Phase 1B, and Phase 2A are preserved in local checkpoints `0306c83`, `8e7e900`, and `364f53f`. GitHub publication is not authorized.

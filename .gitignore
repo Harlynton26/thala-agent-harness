@@ -186,3 +186,6 @@ secrets*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Command Center compiled local server
+command-center/server-dist/

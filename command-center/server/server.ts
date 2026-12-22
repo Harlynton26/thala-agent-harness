@@ -1,0 +1,154 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { CommandController } from './controller.js';
+import { workflowIds, type WorkflowId } from './contracts.js';
+
+class RequestError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+const securityHeaders = {
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+  'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
+  'cache-control': 'no-store',
+};
+async function jsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  if (req.headers['content-type'] !== 'application/json') throw new RequestError(415, 'Use application/json');
+  const chunks: Buffer[] = [];
+  await new Promise<void>((resolve, reject) => {
+    let size = 0;
+    const cleanup = () => { req.off('data', data); req.off('end', end); req.off('error', error); req.off('aborted', aborted); };
+    const error = () => { cleanup(); reject(new RequestError(400, 'Incomplete request')); };
+    const aborted = () => error();
+    const end = () => { cleanup(); resolve(); };
+    const data = (chunk: Buffer) => {
+      size += chunk.byteLength;
+      if (size > 1024) { cleanup(); req.resume(); reject(new RequestError(413, 'Request body is too large')); }
+      else chunks.push(chunk);
+    };
+    req.on('data', data); req.once('end', end); req.once('error', error); req.once('aborted', aborted);
+  });
+  try {
+    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+    return value as Record<string, unknown>;
+  } catch { throw new RequestError(400, 'Expected a JSON object'); }
+}
+function reply(res: ServerResponse, status: number, value: unknown): void {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(value));
+}
+/** Fixed build assets only; request paths are never resolved against the filesystem. */
+async function assets(root: string): Promise<Map<string, { bytes: Buffer; type: string }>> {
+  const files = new Map<string, { bytes: Buffer; type: string }>();
+  files.set('/', { bytes: await readFile(join(root, 'index.html')), type: 'text/html; charset=utf-8' });
+  for (const file of await readdir(join(root, 'assets'), { withFileTypes: true })) {
+    if (!file.isFile() || !/^[A-Za-z0-9_-]+\.(js|css)$/.test(file.name)) continue;
+    files.set(`/assets/${file.name}`, { bytes: await readFile(join(root, 'assets', file.name)), type: file.name.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' });
+  }
+  return files;
+}
+
+export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController } = {}) {
+  const port = options.port ?? 4173;
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid local port');
+  const controller = options.controller ?? new CommandController();
+  const staticFiles = options.staticRoot ? await assets(options.staticRoot) : new Map();
+  const token = randomBytes(32).toString('hex');
+  const streams = new Set<ServerResponse>();
+  let origin = '';
+  let closing = false;
+  const server = createServer((req, res) => {
+    for (const [key, value] of Object.entries(securityHeaders)) res.setHeader(key, value);
+    void (async () => {
+      if (closing) throw new RequestError(503, 'Server is closing');
+      if (req.headers.host !== new URL(origin).host) throw new RequestError(403, 'Host is not permitted');
+      const site = req.headers['sec-fetch-site'];
+      if ((req.headers.origin !== undefined && req.headers.origin !== origin)
+        || (site !== undefined && site !== 'same-origin' && site !== 'none')) throw new RequestError(403, 'Origin is not permitted');
+      const path = req.url ?? '';
+      // No query strings, URL decoding, client paths, command strings, or dynamic routing.
+      if (req.method === 'GET' && path === '/api/session') {
+        reply(res, 200, { token, snapshot: controller.snapshot() }); return;
+      }
+      if (path.startsWith('/api/')) {
+        const supplied = req.headers['x-thala-token'];
+        if (typeof supplied !== 'string' || !/^[a-f0-9]{64}$/.test(supplied) || !timingSafeEqual(Buffer.from(supplied), Buffer.from(token))) throw new RequestError(403, 'Local session is required');
+        if (req.method === 'GET' && path === '/api/events') {
+          if (streams.size >= 8) throw new RequestError(429, 'Too many event streams');
+          res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+          res.flushHeaders();
+          streams.add(res);
+          let blocked = false;
+          let latest: string | undefined;
+          const write = (frame: string) => {
+            if (res.destroyed || res.writableEnded) return;
+            if (blocked) { latest = frame; return; }
+            blocked = !res.write(frame);
+          };
+          const drain = () => {
+            blocked = false;
+            if (latest !== undefined) { const frame = latest; latest = undefined; write(frame); }
+          };
+          res.on('drain', drain);
+          const send = (snapshot: ReturnType<CommandController['snapshot']>) => {
+            write(`event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`);
+          };
+          const unsubscribe = controller.subscribe(send);
+          const heartbeat = setInterval(() => { if (!blocked) write(': heartbeat\n\n'); }, 20_000);
+          res.on('close', () => { clearInterval(heartbeat); res.off('drain', drain); latest = undefined; unsubscribe(); streams.delete(res); });
+          send(controller.snapshot());
+          return;
+        }
+        if (req.method === 'POST' && (path === '/api/runs' || path === '/api/runs/current/cancel')) {
+          if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request is required');
+          const body = await jsonBody(req);
+          if (path === '/api/runs') {
+            if (Object.keys(body).length !== 1 || !workflowIds.includes(body.workflow as WorkflowId)) throw new RequestError(400, 'Choose a predefined offline workflow');
+            try { controller.start(body.workflow as WorkflowId); } catch { throw new RequestError(409, 'A workflow is already active'); }
+          } else {
+            if (Object.keys(body).length !== 0) throw new RequestError(400, 'Cancellation accepts no arguments');
+            try { controller.cancel(); } catch { throw new RequestError(409, 'No active workflow'); }
+          }
+          reply(res, 202, controller.snapshot()); return;
+        }
+        throw new RequestError(404, 'Unknown operation');
+      }
+      const file = req.method === 'GET' ? staticFiles.get(path) : undefined;
+      if (!file) throw new RequestError(404, 'Not found');
+      res.writeHead(200, { 'content-type': file.type }); res.end(file.bytes);
+    })().catch(error => {
+      // Never return stack traces, environment, disk paths, or arbitrary exception strings.
+      req.resume();
+      if (!res.headersSent) reply(res, error instanceof RequestError ? error.status : 500, { error: error instanceof RequestError ? error.message : 'Local server error' });
+      else res.end();
+    });
+  });
+  server.requestTimeout = 10_000;
+  server.headersTimeout = 15_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxHeadersCount = 40;
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => {
+      const address = server.address();
+      if (!address || typeof address === 'string') { reject(new Error('Loopback bind failed')); return; }
+      origin = `http://127.0.0.1:${address.port}`;
+      server.removeListener('error', reject); resolve();
+    });
+  });
+  return {
+    origin, controller,
+    async close() {
+      closing = true;
+      for (const stream of streams) stream.end();
+      await controller.close();
+      await new Promise<void>((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      });
+    },
+  };
+}
