@@ -26,6 +26,9 @@
     "demo:configuration": "npm run build && node dist/examples/configuration-demo.js",
     "demo:changes": "npm run center:build && node command-center/server-dist/fixtures/changes-demo.js",
     "demo:git": "npm run center:build && node command-center/server-dist/fixtures/git-browser.js --demo",
+    "demo:development": "npm run center:build && node command-center/server-dist/fixtures/development-demo.js",
+    "benchmark:development": "npm run center:build && node command-center/server-dist/fixtures/development-adversarial.js",
+    "development:fixture": "npm run center:build && node command-center/server-dist/fixtures/development-browser.js",
     "benchmark:history": "npm run build && node dist/benchmark/history-compare.js"
   },
   "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.9.3" }

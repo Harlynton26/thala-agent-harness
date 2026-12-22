@@ -207,3 +207,7 @@ Without a deadline or caller cancellation, a hanging agent or verifier still blo
 There is no RAG, persistent memory, automatic retry system, distributed worker, or added core runtime dependency. Both live CLI and live HTTP model use require explicit owner authorization. HTTP behavior is validated only with offline fixtures; actual provider compatibility, credentials, quotas, parameter support, and billing remain untested. Cancellation cannot guarantee that a provider stops computation or incurs no cost. Working-directory approval is not an OS sandbox; CLI permissions and Windows direct-child/POSIX best-effort termination limitations are unchanged. Phase 1A, Phase 1B, and Phase 2A are preserved in local checkpoints `0306c83`, `8e7e900`, and `364f53f`. GitHub publication is not authorized.
 
 Interface navigation and state ownership: [Application shell](docs/application-shell.md).
+
+Agent-assisted development, scoped authorization, independent checks, and offline fixtures: [Development workflow](docs/agent-assisted-development.md).
+
+Functional process checks do not isolate hostile project code or prove arbitrary semantic correctness. The development benchmark deliberately retains a forged-receipt false acceptance; review the workflow guide before enabling live use.

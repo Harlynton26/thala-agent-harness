@@ -1,5 +1,7 @@
 # Agent connections, workflows and Agent Room
 
+Current application note: configuration is under Settings, runs under Workflows, and the optional scoped API development path is documented in [agent-assisted-development.md](agent-assisted-development.md). The original phase described below remains the default when no development host policy is installed.
+
 Phase 3C.2 was validated and locally checkpointed as `d223971` before these changes. No push or publication is authorized. The new configuration and room layers add no runtime dependency to the core.
 
 ## Run

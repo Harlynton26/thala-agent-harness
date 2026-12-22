@@ -1,0 +1,18 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fixture, dispose } from './development-fixture.js';
+import { LocalAccess } from '../local-access.js';
+import { ChangeService } from '../changes.js';
+import { DevelopmentService } from '../development.js';
+import { GitService } from '../git-service.js';
+import { startCommandServer } from '../server.js';
+const f=await fixture({git:true});await f.development.controller.close();
+const preview=createServer((req,res)=>{const file=req.url==='/'?'index.html':req.url==='/answer.mjs'?'answer.mjs':null;if(!file||!['GET','HEAD'].includes(req.method??'')){res.writeHead(404).end();return;}void readFile(join(f.root,file)).then(bytes=>{res.setHeader('content-type',file.endsWith('.mjs')?'text/javascript':'text/html');res.setHeader('cache-control','no-store');res.end(req.method==='HEAD'?undefined:bytes);}).catch(()=>res.writeHead(500).end());});
+await new Promise<void>(resolve=>preview.listen(0,'127.0.0.1',resolve));const address=preview.address();if(!address||typeof address==='string')throw new Error('Preview fixture bind failed');const origin=`http://127.0.0.1:${address.port}`;
+const access=new LocalAccess({workspaces:[{id:'project',name:'DISPOSABLE OFFLINE DEVELOPMENT PROJECT',path:f.root}],previews:[{id:'application',workspaceId:'project',name:'Disposable application preview',origin}]},f.history);await access.connectWorkspace('project');
+const changes=new ChangeService(access,f.history);const development=new DevelopmentService(access,f.history,changes,f.host,{agentMs:450,verifierMs:100});
+const git=new GitService(access,f.history,process.env.THALA_TEST_GIT,{localWorkspaces:['project'],author:{name:'Offline fixture',email:'fixture@example.invalid'},credentialHelper:null,destinations:[]},[{workspaceId:'project',remote:'origin',path:f.remote,branch:'main'}]);
+const app=await startCommandServer({port:0,staticRoot:fileURLToPath(new URL('../../dist/',import.meta.url)),development,localAccess:access,changes,git});console.log(JSON.stringify({mode:'disposable-offline-fixture',origin:app.origin,preview:origin,workspace:f.root}));
+let closing=false;const close=()=>{if(closing)return;closing=true;void(async()=>{await app.close();await new Promise<void>((resolve,reject)=>{preview.close(error=>error?reject(error):resolve());preview.closeAllConnections();});dispose(f.base);})().catch(()=>{process.exitCode=1;});};process.once('SIGINT',close);process.once('SIGTERM',close);

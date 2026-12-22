@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { startCommandServer } from './server.js';
 import { LocalExecutionHistory } from '../../dist/src/history.js';
-import { CommandController } from './controller.js';
+import { DevelopmentService } from './development.js';
+import { loadDevelopmentHost } from './development-host.js';
 import { LocalAccess, loadLocalApprovals } from './local-access.js';
 import { ChangeService } from './changes.js';
 import { GitService } from './git-service.js';
@@ -11,7 +12,8 @@ const history = new LocalExecutionHistory(fileURLToPath(new URL('../../.state/ag
 const localAccess = new LocalAccess(await loadLocalApprovals(repository), history);
 const changes = new ChangeService(localAccess, history, process.env.THALA_GIT_EXECUTABLE);
 const git = new GitService(localAccess, history, process.env.THALA_GIT_EXECUTABLE, await loadGitPolicy(repository));
-const app = await startCommandServer({ staticRoot: fileURLToPath(new URL('../dist/', import.meta.url)), controller: new CommandController(undefined, { history }), localAccess, changes, git });
+const development = new DevelopmentService(localAccess, history, changes, await loadDevelopmentHost(repository));
+const app = await startCommandServer({ staticRoot: fileURLToPath(new URL('../dist/', import.meta.url)), controller: development.controller, localAccess, changes, git, development });
 console.log(`THALA: ${app.origin} (offline agents; local durable history)`);
 let closing = false;
 const close = () => {

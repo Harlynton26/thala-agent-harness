@@ -6,6 +6,8 @@ import { CommandController } from './controller.js';
 import { strictJson } from '../../dist/src/deterministic.js';
 import type { LocalAccess } from './local-access.js';
 import type { ChangeService } from './changes.js';
+import type { DevelopmentService } from './development.js';
+import type { DevelopmentRequest } from './development-contracts.js';
 import type { GitService } from './git-service.js';
 
 class RequestError extends Error {
@@ -54,10 +56,10 @@ async function assets(root: string): Promise<Map<string, { bytes: Buffer; type: 
   return files;
 }
 
-export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController; localAccess?: LocalAccess; changes?: ChangeService; git?: GitService } = {}) {
+export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController; localAccess?: LocalAccess; changes?: ChangeService; git?: GitService; development?: DevelopmentService } = {}) {
   const port = options.port ?? 4173;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid local port');
-  const controller = options.controller ?? new CommandController();
+  const controller = options.controller ?? options.development?.controller ?? new CommandController();
   const staticFiles = options.staticRoot ? await assets(options.staticRoot) : new Map();
   const token = randomBytes(32).toString('hex');
   const streams = new Set<ServerResponse>();
@@ -106,6 +108,24 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
           res.on('close', () => { clearInterval(heartbeat); res.off('drain', drain); latest = undefined; unsubscribe(); streams.delete(res); });
           send(controller.snapshot());
           return;
+        }
+        if (req.method === 'POST' && ['/api/development/status','/api/development/prepare','/api/development/start','/api/development/apply','/api/development/review','/api/development/verify','/api/development/cancel','/api/development/select'].includes(path)) {
+          if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request required');
+          if (!options.development) throw new RequestError(503, 'Development service unavailable');
+          const body = await jsonBody(req, 8192), service = options.development;
+          const expected = path.endsWith('/status') ? '' : path.endsWith('/prepare') ? 'request' : path.endsWith('/select') ? 'id' : path.endsWith('/start') ? 'digest,id,liveApproval' : path.endsWith('/apply') ? 'digest,id,proposalDigest' : path.endsWith('/verify') ? 'digest,id,reviewDigest' : 'digest,id';
+          if (Object.keys(body).sort().join(',') !== expected || Object.keys(body).some(key => !['request','liveApproval'].includes(key) && typeof body[key] !== 'string')) throw new RequestError(400, 'Unsupported development fields');
+          try {
+            const id=body.id as string, digest=body.digest as string;
+            if(path.endsWith('/prepare')) await service.prepare(body.request as DevelopmentRequest);
+            else if(path.endsWith('/start')) { if(typeof body.liveApproval!=='boolean') throw new Error(); await service.start(id,digest,body.liveApproval); }
+            else if(path.endsWith('/apply')) await service.apply(id,digest,body.proposalDigest as string);
+            else if(path.endsWith('/review')) await service.prepareVerification(id,digest);
+            else if(path.endsWith('/verify')) await service.verify(id,digest,body.reviewDigest as string);
+            else if(path.endsWith('/cancel')) service.cancel(id,digest);
+            else if(path.endsWith('/select')) service.select(id);
+            reply(res,200,service.status()); return;
+          } catch { throw new RequestError(409,'Development action rejected: review scope, workspace, authorization, evidence and durable history. No action is retried automatically.'); }
         }
         if (req.method === 'POST' && ['/api/repository/state', '/api/repository/actions', '/api/repository/prepare', '/api/repository/approve'].includes(path)) {
           if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request required');
@@ -219,6 +239,7 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
     async close() {
       closing = true;
       for (const stream of streams) stream.end();
+      await options.development?.close();
       await controller.close();
       await new Promise<void>((resolve, reject) => {
         server.close(error => error ? reject(error) : resolve());

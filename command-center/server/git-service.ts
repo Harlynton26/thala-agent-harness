@@ -51,7 +51,7 @@ export class GitService {
       timeoutMs: options.push ? 30000 : 5000, maxStdoutBytes: 65536, maxStderrBytes: 4096, maxInputBytes: 262144 }).execute({ args: [...prefix, ...args], ...(this.scope.getStore() ? { signal: this.scope.getStore()! } : {}), ...(options.stdin === undefined ? {} : { stdin: options.stdin }) });
   }
   private async text(root: string, args: string[], options: Parameters<GitService['run']>[2] = {}): Promise<string> {
-    const result = await this.run(root, args, options); if (result.status !== 'succeeded' || result.exitCode !== 0 || result.stdout.includes('\uFFFD')) throw new Error('Git operation failed, exceeded bounds, or needs reconciliation'); return result.stdout;
+    const result = await this.run(root, args, options); if (result.status === 'timed_out' || this.scope.getStore()?.aborted) throw new Error('Git inspection deadline'); if (result.status !== 'succeeded' || result.exitCode !== 0 || result.stdout.includes('\uFFFD')) throw new Error('Git operation failed, exceeded bounds, or needs reconciliation'); return result.stdout;
   }
   private async guard(root: string): Promise<void> {
     const config = await this.run(root, ['config', '--local', '--no-includes', '--get-regexp', '^(include|includeif\\..*)\\.path$|^filter\\.|^url\\.|^http\\.|^credential\\.|^trace2\\.|^core\\.(sshcommand|gitproxy|attributesfile|splitindex)$|^remote\\..*\\.(receivepack|uploadpack|proxy|mirror|push)$|^extensions\\.']);
@@ -117,7 +117,7 @@ export class GitService {
     state.reconciliationRequired = (await this.actions(local.workspace.id)).some(item => item.status === 'reconciliation_required'); return { root, index, state };
   }
   async inspect(): Promise<GitState> {
-    try { return await this.budget(15000, async () => (await this.capture()).state); } catch { return empty('No supported Git repository, host Git unavailable, or repository requires local review. Workspace browsing and proposals remain usable.', (await this.access.status()).workspace.id); }
+    try { return await this.budget(15000, async () => (await this.capture()).state); } catch(error) { const diagnostic = error instanceof Error && ['Git inspection deadline','Git action deadline'].includes(error.message) ? 'inspection_deadline' : error instanceof Error && error.message === 'Git operation failed, exceeded bounds, or needs reconciliation' ? 'command_failed' : 'review_required'; return { ...empty('No supported Git repository, host Git unavailable, or repository requires local review. Workspace browsing and proposals remain usable.', (await this.access.status()).workspace.id), diagnostic }; }
   }
   private audit(kind: string, id: string, payload: unknown): void {
     if (this.history.sanitize(payload).redacted) throw new Error('Sensitive audit rejected'); const stored: unknown = this.history.record(kind, { runId: id }, payload);
@@ -138,6 +138,7 @@ export class GitService {
     return views.sort((a, b) => b.action.createdAt.localeCompare(a.action.createdAt));
   }
   async prepare(kind: GitAction['kind'], data: { fingerprint: string; paths?: string[]; message?: string; remote?: string }): Promise<GitActionView> {
+    if(!data || typeof data.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(data.fingerprint)) throw new Error('Repository inspection unavailable or invalid; refresh before preparation');
     return this.budget(15000, () => this.prepareInternal(kind, data));
   }
   private async prepareInternal(kind: GitAction['kind'], data: Parameters<GitService['prepare']>[1]): Promise<GitActionView> {

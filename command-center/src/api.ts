@@ -1,3 +1,4 @@
+import type { DevelopmentRequest, DevelopmentStatus } from '../server/development-contracts.js';
 import type { Snapshot, WorkflowId } from '../server/contracts.js';
 import type { LocalStatus, WorkspaceFile, WorkspaceListing } from '../server/local-contracts.js';
 import type { ChangeView, GitInspection } from '../server/change-contracts.js';
@@ -24,6 +25,16 @@ export interface LocalClient {
   disconnectPreview(): Promise<LocalStatus>;
   checkPreview(): Promise<LocalStatus>;
 }
+export interface DevelopmentClient {
+  status(): Promise<DevelopmentStatus>;
+  prepare(request: DevelopmentRequest): Promise<DevelopmentStatus>;
+  start(id: string, digest: string, liveApproval: boolean): Promise<DevelopmentStatus>;
+  apply(id: string, digest: string, proposalDigest: string): Promise<DevelopmentStatus>;
+  review(id: string, digest: string): Promise<DevelopmentStatus>;
+  verify(id: string, digest: string, reviewDigest: string): Promise<DevelopmentStatus>;
+  cancel(id: string, digest: string): Promise<DevelopmentStatus>;
+  select(id: string): Promise<DevelopmentStatus>;
+}
 export interface CenterClient {
   connect(signal: AbortSignal, snapshot: (value: Snapshot) => void): Promise<void>;
   start(workflow: WorkflowId): Promise<void>;
@@ -31,6 +42,7 @@ export interface CenterClient {
   configure(configuration: unknown): Promise<void>;
   intervene(roomId: string, boundaryId: string, note: string): Promise<void>;
   select(id: string): Promise<void>;
+  readonly development?: DevelopmentClient;
   readonly local?: LocalClient;
   readonly changes?: ChangesClient;
   readonly git?: GitClient;
@@ -61,6 +73,7 @@ export function createClient(): CenterClient {
     return await response.json() as T;
   }
   return {
+    development: { status: () => local('/api/development/status',{}), prepare: request => local('/api/development/prepare',{request}), start:(id,digest,liveApproval)=>local('/api/development/start',{id,digest,liveApproval}), apply:(id,digest,proposalDigest)=>local('/api/development/apply',{id,digest,proposalDigest}), review:(id,digest)=>local('/api/development/review',{id,digest}), verify:(id,digest,reviewDigest)=>local('/api/development/verify',{id,digest,reviewDigest}), cancel:(id,digest)=>local('/api/development/cancel',{id,digest}), select:id=>local('/api/development/select',{id}) },
     git: { state: () => local('/api/repository/state', {}, 20000), actions: () => local('/api/repository/actions', {}), prepare: (kind, data) => local('/api/repository/prepare', { kind, data }, 20000), approve: (id, digest) => local('/api/repository/approve', { id, digest }, 65000) },
     changes: { list: () => local('/api/changes/list', {}), offline: () => local('/api/changes/offline', {}), apply: (id, digest, paths) => local('/api/changes/apply', { id, digest, paths }), gitStatus: () => local('/api/git/status', {}), gitDiff: path => local('/api/git/diff', { path }) },
     local: {
