@@ -6,6 +6,7 @@ import { CommandController } from './controller.js';
 import { strictJson } from '../../dist/src/deterministic.js';
 import type { LocalAccess } from './local-access.js';
 import type { ChangeService } from './changes.js';
+import type { GitService } from './git-service.js';
 
 class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -53,7 +54,7 @@ async function assets(root: string): Promise<Map<string, { bytes: Buffer; type: 
   return files;
 }
 
-export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController; localAccess?: LocalAccess; changes?: ChangeService } = {}) {
+export async function startCommandServer(options: { port?: number; staticRoot?: string; controller?: CommandController; localAccess?: LocalAccess; changes?: ChangeService; git?: GitService } = {}) {
   const port = options.port ?? 4173;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid local port');
   const controller = options.controller ?? new CommandController();
@@ -105,6 +106,26 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
           res.on('close', () => { clearInterval(heartbeat); res.off('drain', drain); latest = undefined; unsubscribe(); streams.delete(res); });
           send(controller.snapshot());
           return;
+        }
+        if (req.method === 'POST' && ['/api/repository/state', '/api/repository/actions', '/api/repository/prepare', '/api/repository/approve'].includes(path)) {
+          if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request required');
+          if (!options.git) throw new RequestError(503, 'Host Git service unavailable');
+          const body = await jsonBody(req, 8192); const service = options.git;
+          try {
+            let value: unknown;
+            if (path === '/api/repository/state' || path === '/api/repository/actions') {
+              if (Object.keys(body).length) throw new Error(); value = path.endsWith('/state') ? await service.inspect() : (await service.actions()).slice(0, 20);
+            } else if (path.endsWith('/approve')) {
+              if (Object.keys(body).sort().join(',') !== 'digest,id' || typeof body.id !== 'string' || typeof body.digest !== 'string') throw new Error(); value = await service.approve(body.id, body.digest);
+            } else {
+              if (Object.keys(body).sort().join(',') !== 'data,kind' || !['stage','commit','push'].includes(String(body.kind)) || !body.data || typeof body.data !== 'object' || Array.isArray(body.data)) throw new Error();
+              const data = body.data as { fingerprint: string; paths?: string[]; message?: string; remote?: string };
+              const expected = body.kind === 'stage' ? 'fingerprint,paths' : body.kind === 'commit' ? 'fingerprint,message' : 'fingerprint,remote';
+              if (Object.keys(data).sort().join(',') !== expected || typeof data.fingerprint !== 'string' || body.kind === 'stage' && (!Array.isArray(data.paths) || data.paths.some(item => typeof item !== 'string')) || body.kind === 'commit' && typeof data.message !== 'string' || body.kind === 'push' && typeof data.remote !== 'string') throw new Error();
+              value = await service.prepare(body.kind as 'stage'|'commit'|'push', data);
+            }
+            reply(res, 200, value); return;
+          } catch { throw new RequestError(409, 'Git action rejected or requires reconciliation. Refresh and inspect local history.'); }
         }
         if (req.method === 'POST' && ['/api/changes/list', '/api/changes/offline', '/api/changes/apply', '/api/git/status', '/api/git/diff'].includes(path)) {
           if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request is required');

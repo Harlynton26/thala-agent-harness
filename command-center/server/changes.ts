@@ -132,7 +132,7 @@ export class ChangeService {
       args = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--ignore-submodules=all', '--no-color', '--', path];
     } else args = ['status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignore-submodules=all'];
     const executor = new SubprocessExecutor({ executable: this.gitExecutable, workingDirectory: root, approvedWorkingDirectories: [root], inheritEnvironment: ['SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP'], environment: { GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: '', GIT_LITERAL_PATHSPECS: '1' }, timeoutMs: 5000, maxStdoutBytes: 65536, maxStderrBytes: 4096 });
-    const prefix = ['--no-pager', '--no-lazy-fetch', '--no-replace-objects', `--git-dir=${join(root, '.git')}`, `--work-tree=${root}`, '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=', '-c', 'diff.external='];
+    const prefix = ['--no-pager', '--no-lazy-fetch', '--no-replace-objects', `--git-dir=${join(root, '.git')}`, `--work-tree=${root}`, '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=', '-c', 'diff.external=', '-c', 'diff.autoRefreshIndex=false'];
     const includes = await executor.execute({ args: [...prefix, 'config', '--no-includes', '--get-regexp', '^(include|includeif\\..*)\\.path$'] });
     if (includes.status !== 'nonzero_exit' || includes.exitCode !== 1) return { status: 'unavailable', text: 'Git configuration includes are unsupported; inspect them locally.', truncated: includes.stdoutTruncated };
     // status/diff may invoke repository-configured clean/process filters. Never run them.

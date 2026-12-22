@@ -5,7 +5,8 @@ import type { CenterClient } from './api.js';
 import type { Snapshot } from '../server/contracts.js';
 import { duration, label, taskState } from './view-model.js';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
+function go(name: string) { fireEvent.click(screen.getByRole('link', { name })); }
 function initial(): Snapshot {
   const tasks = ['survey', 'analyze', 'seal'].map((id, i) => ({ id, agentId: ['oracle', 'nautilus', 'aegis'][i]!, instruction: 'Offline fixture', input: '', acceptanceCriteria: [{ id: 'exact', description: 'Match the fixed reference.', verifierId: 'text.equals', expected: ['SIGNAL: ATLAS-07', 'PATTERN: STABLE', 'REPORT: VERIFIED'][i]! }] }));
   return { agents: [{ id: 'oracle', name: 'ORACLE', role: 'Signal cartographer', glyph: '01' }, { id: 'nautilus', name: 'NAUTILUS', role: 'Pattern analyst', glyph: '02' }, { id: 'aegis', name: 'AEGIS', role: 'Report custodian', glyph: '03' }], workflows: [{ id: 'atlas-survey', name: 'Survey', description: '', tasks }, { id: 'verification-check', name: 'Challenge', description: '', tasks }], run: null };
@@ -13,12 +14,13 @@ function initial(): Snapshot {
 function running(): Snapshot {
   return { ...initial(), run: { workflowId: 'atlas-survey', status: 'running', startedAt: new Date().toISOString(), durationMs: 20, taskDurations: {}, events: [{ type: 'run.started', runId: 'fixture', timestamp: '2026-12-20T12:00:00.000Z' }, { type: 'task.started', taskId: 'survey', agentId: 'oracle', runId: 'fixture', timestamp: '2026-12-20T12:00:00.020Z' }] } };
 }
-function harness(value = initial()) {
+function harness(value = initial(), additions: Partial<CenterClient> = {}) {
   let receive: (snapshot: Snapshot) => void = () => {};
   const client: CenterClient = {
     connect: vi.fn(async (signal, handler) => { receive = handler; handler(value); await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true })); }),
     start: vi.fn(async () => {}), cancel: vi.fn(async () => {}), configure: vi.fn(async () => {}), intervene: vi.fn(async () => {}), select: vi.fn(async () => {}),
   };
+  Object.assign(client, additions);
   render(<App client={client}/>);
   return { client, publish: (snapshot: Snapshot) => act(() => receive(snapshot)) };
 }
@@ -28,23 +30,28 @@ describe('THALA Agent Room interface', () => {
     await screen.findByText('Engine connected');
     expect(screen.getByText('OFFLINE SIMULATION')).toBeTruthy();
     expect(screen.getByText('0 events')).toBeTruthy();
+    go('Agents');
     expect(screen.getAllByText('Registered').length).toBeGreaterThanOrEqual(3);
+    go('Workflows');
     expect((screen.getByRole('button', { name: /Run workflow/ }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole('button', { name: 'Cancel run' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('combobox', { name: 'Workflow to run' })).toBeTruthy();
+    go('Settings');
     expect(screen.getByText('Offline agents enabled. Live integrations disabled.')).toBeTruthy();
-    expect(screen.getByText(/No live provider requests are enabled/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Skip to Agent Room' })).toBeTruthy();
+    go('Agent Room');
+    expect(screen.getByRole('link', { name: 'Skip to content' })).toBeTruthy();
     expect(screen.getByRole('log')).toBeTruthy();
   });
   it('submits only the chosen fixed workflow and connects cancellation to the client', async () => {
     const h = harness();
     await screen.findByText('Engine connected');
+    go('Workflows');
     fireEvent.change(screen.getByRole('combobox', { name: 'Workflow to run' }), { target: { value: 'verification-check' } });
     fireEvent.click(screen.getByRole('button', { name: /Run workflow/ }));
     await waitFor(() => expect(h.client.start).toHaveBeenCalledWith('verification-check'));
     h.publish(running());
     expect((screen.getByRole('button', { name: /Run workflow/ }) as HTMLButtonElement).disabled).toBe(true);
+    go('Agent Room');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel run' }));
     await waitFor(() => expect(h.client.cancel).toHaveBeenCalledTimes(1));
   });
@@ -59,6 +66,7 @@ describe('THALA Agent Room interface', () => {
     expect(screen.getByText('3 events')).toBeTruthy();
     expect(screen.getByText('task.verification_failed')).toBeTruthy();
     expect(screen.getByText(/1.23s/)).toBeTruthy();
+    go('Verification');
     expect(screen.getAllByText(output).length).toBeGreaterThan(0);
     expect(document.querySelector('img')).toBe(null);
     expect(screen.getByText('Reference mismatch')).toBeTruthy();
@@ -71,36 +79,40 @@ describe('THALA Agent Room interface', () => {
     value.run!.status = 'cancelled';
     value.run!.result = { runId: 'fixture', status: 'cancelled', results: [{ taskId: 'survey', agentId: 'oracle', status: 'cancelled', stage: 'verification', scope: 'run', reason: 'Run cancelled' }, { taskId: 'analyze', agentId: 'nautilus', status: 'skipped', reason: 'Previous task cancelled' }] };
     harness(value);
+    go('Verification');
     expect(await screen.findByText(/Run cancelled/)).toBeTruthy();
     expect(screen.getByText(/Stage: verification · Scope: run/)).toBeTruthy();
-    expect(screen.getByText('Skipped')).toBeTruthy();
+    go('Agents'); expect(screen.getByText('Skipped')).toBeTruthy(); go('Verification');
     expect(screen.getByText('No verification report: task cancelled.')).toBeTruthy();
     expect(screen.queryByText(/Evidence appears when the run settles/)).toBe(null);
   });
   it('allows task selection without changing the workflow', async () => {
     harness(); await screen.findByText('Engine connected');
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect NAUTILUS' }));
-    expect(screen.getByText('PATTERN: STABLE')).toBeTruthy();
+    go('Agents'); fireEvent.click(screen.getByRole('button', { name: 'Inspect NAUTILUS' }));
     expect(screen.getByRole('button', { name: 'Inspect NAUTILUS' }).getAttribute('aria-pressed')).toBe('true');
+    go('Verification'); expect(screen.getByText('PATTERN: STABLE')).toBeTruthy();
   });
   it('shows human-review uncertainty without presenting a verified criterion', async () => {
     const value = running(); value.run!.status = 'failed';
     value.run!.result = { runId: 'fixture', status: 'failed', results: [{ taskId: 'survey', agentId: 'oracle', status: 'failed', failureKind: 'verification', output: 'Candidate', error: 'Independent evidence unavailable; human review needed', verification: { status: 'review_required', criteria: [{ criterionId: 'exact', verifierId: 'text.equals', status: 'review_required', reason: 'Independent evidence unavailable; human review needed', evidence: [] }] } }] };
     harness(value);
+    go('Verification');
     expect(await screen.findByText('Human review required')).toBeTruthy();
     expect(screen.queryByText('✓ Criterion passed')).toBe(null);
   });
   it('announces operation failures without pretending execution succeeded', async () => {
     const h = harness(); await screen.findByText('Engine connected');
+    go('Workflows');
     vi.mocked(h.client.start).mockRejectedValueOnce(new Error('The local server rejected this operation.'));
     fireEvent.click(screen.getByRole('button', { name: /Run workflow/ }));
     expect((await screen.findByRole('alert')).textContent).toContain('rejected');
-    expect(screen.getByText('0 events')).toBeTruthy();
+    go('Agent Room'); expect(screen.getByText('0 events')).toBeTruthy();
   });
   it('disables execution on a disconnected stream and offers explicit reconnection', async () => {
     const client: CenterClient = { connect: vi.fn(async () => { throw new Error('Local session unavailable.'); }), start: vi.fn(), cancel: vi.fn(), configure: vi.fn(), intervene: vi.fn(), select: vi.fn() };
     render(<App client={client}/>);
     expect((await screen.findByRole('alert')).textContent).toContain('Local session unavailable');
+    go('Workflows');
     expect((screen.getByRole('button', { name: /Run workflow/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
     await waitFor(() => expect(client.connect).toHaveBeenCalledTimes(2));
@@ -130,7 +142,7 @@ describe('durable Agent Room controls', () => {
     const value = running(); Object.assign(value.workflows[0]!.tasks[1]!, { agentId: 'oracle' });
     value.run!.events.push({ type: 'task.succeeded', taskId: 'survey', agentId: 'oracle', runId: 'fixture', timestamp: '' }, { type: 'task.started', taskId: 'analyze', agentId: 'oracle', runId: 'fixture', timestamp: '' });
     value.run!.taskDurations.analyze = 1250;
-    harness(value); await screen.findByText('Engine connected'); const card = screen.getByRole('button', { name: 'Inspect ORACLE' });
+    harness(value); await screen.findByText('Engine connected'); go('Agents'); const card = screen.getByRole('button', { name: 'Inspect ORACLE' });
     expect(card.textContent).toContain('Executing'); expect(card.textContent).toContain('analyze · 1.25s');
   });
   it('renders chronological real entries once across snapshot replacement and escapes untrusted text', async () => {
@@ -146,12 +158,66 @@ describe('durable Agent Room controls', () => {
   });
   it('loads a saved run without starting execution and shows recovery provenance', async () => {
     const value = initial(); value.history = [{ id: 'saved-room', workflowId: 'atlas-survey', startedAt: '2026-12-20T12:00:00.000Z', status: 'succeeded' }];
-    const h = harness(value); await screen.findByText('Engine connected'); fireEvent.change(screen.getByRole('combobox', { name: 'Saved run' }), { target: { value: 'saved-room' } }); await waitFor(() => expect(h.client.select).toHaveBeenCalledWith('saved-room')); expect(h.client.start).not.toHaveBeenCalled();
-    const recovered = running(); recovered.run!.status = 'succeeded'; recovered.run!.recovered = true; h.publish(recovered); expect(screen.getByText(/Recovered from durable local history/)).toBeTruthy(); expect(screen.queryByRole('button', { name: 'Continue task' })).toBe(null);
+    const h = harness(value); await screen.findByText('Engine connected'); go('Logs'); fireEvent.change(screen.getByRole('combobox', { name: 'Saved run' }), { target: { value: 'saved-room' } }); await waitFor(() => expect(h.client.select).toHaveBeenCalledWith('saved-room')); expect(h.client.start).not.toHaveBeenCalled();
+    const recovered = running(); recovered.run!.status = 'succeeded'; recovered.run!.recovered = true; h.publish(recovered); go('Agent Room'); expect(screen.getByText(/Recovered from durable local history/)).toBeTruthy(); expect(screen.queryByRole('button', { name: 'Continue task' })).toBe(null);
   });
   it('sends user configuration only through validation and keeps host policy out of editable grants', async () => {
     const h = harness(); await screen.findByText('Engine connected'); const config = { agents: [], workflows: [] };
-    fireEvent.click(screen.getByText('Edit agents and workflows')); fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: JSON.stringify(config) } }); fireEvent.click(screen.getByRole('button', { name: 'Validate and save' })); await waitFor(() => expect(h.client.configure).toHaveBeenCalledWith(config));
-    expect(screen.queryByText('Command Center')).toBe(null); expect(screen.queryByText('Mission control')).toBe(null); expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Agent Room');
+    go('Settings'); fireEvent.click(screen.getByText('Edit agents and workflows')); fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: JSON.stringify(config) } }); fireEvent.click(screen.getByRole('button', { name: 'Validate and save' })); await waitFor(() => expect(h.client.configure).toHaveBeenCalledWith(config));
+    expect(screen.queryByText('Command Center')).toBe(null); expect(screen.queryByText('Mission control')).toBe(null); expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings');
   });
+});
+
+
+
+describe('persistent application navigation', () => {
+  it('renders only the selected view, retains one active connection, and never restarts execution on navigation', async () => {
+    const h = harness(); await screen.findByText('Engine connected');
+    go('Workflows'); fireEvent.click(screen.getByRole('button', { name: 'Run workflow' }));
+    await waitFor(() => expect(h.client.start).toHaveBeenCalledTimes(1)); h.publish(running());
+    for (const name of ['Agents', 'Workspace', 'Changes', 'Git', 'Preview', 'Verification', 'Logs', 'Settings', 'Agent Room']) {
+      go(name); expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(name);
+      expect(screen.queryByRole('button', { name: 'Run workflow' })).toBe(null);
+      expect(screen.getByRole('link', { name }).getAttribute('aria-current')).toBe('page');
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+    }
+    expect(h.client.connect).toHaveBeenCalledTimes(1); expect(h.client.start).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(h.client.connect).mock.calls[0]![0].aborted).toBe(false);
+  });
+  it('supports deep links and real browser back/forward without dispatching any work', async () => {
+    window.history.replaceState(null, '', '#/verification'); const h = harness();
+    await screen.findByRole('heading', { level: 1, name: 'Verification' });
+    go('Agents'); go('Settings'); expect(window.location.hash).toBe('#/settings');
+    act(() => window.history.back()); await screen.findByRole('heading', { level: 1, name: 'Agents' });
+    act(() => window.history.forward()); await screen.findByRole('heading', { level: 1, name: 'Settings' });
+    expect(h.client.start).not.toHaveBeenCalled(); expect(h.client.connect).toHaveBeenCalledTimes(1);
+  });
+  it('retains human-boundary notes, conversation filters, configuration drafts, and independent scroll positions', async () => {
+    const value = running(); value.run!.id = 'fixture'; value.run!.boundary = { id: 'boundary', taskId: 'analyze' };
+    const h = harness(value); await screen.findByText('Engine connected');
+    fireEvent.change(screen.getByLabelText('Continuation note (optional)'), { target: { value: 'Pending human review' } });
+    fireEvent.change(screen.getByLabelText('Conversation filter'), { target: { value: 'verification' } });
+    const main = screen.getByRole('main'); main.scrollTop = 240; fireEvent.scroll(main);
+    go('Settings'); expect(main.scrollTop).toBe(0);
+    fireEvent.click(screen.getByText('Edit agents and workflows'));
+    fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: '{"unfinished":true}' } });
+    go('Agent Room'); expect(main.scrollTop).toBe(240);
+    expect((screen.getByLabelText('Continuation note (optional)') as HTMLInputElement).value).toBe('Pending human review');
+    expect((screen.getByLabelText('Conversation filter') as HTMLSelectElement).value).toBe('verification');
+    go('Settings'); expect((screen.getByLabelText('Agent and workflow configuration (JSON)') as HTMLTextAreaElement).value).toBe('{"unfinished":true}');
+    expect(h.client.intervene).not.toHaveBeenCalled(); expect(h.client.configure).not.toHaveBeenCalled();
+  });
+  it('reconnects explicitly from another view without starting or selecting a workflow', async () => {
+    const connect = vi.fn<CenterClient['connect']>().mockRejectedValueOnce(new Error('Fixture disconnected')).mockImplementation(async (signal, handler) => { handler(running()); await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve())); });
+    const h = harness(initial(), { connect }); await screen.findByRole('alert'); go('Logs');
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' })); await screen.findByText('Engine connected');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Logs');
+    expect(h.client.start).not.toHaveBeenCalled(); expect(h.client.select).not.toHaveBeenCalled(); expect(connect).toHaveBeenCalledTimes(2);
+  });
+});
+
+it('treats unknown routes, including inherited object names, as Agent Room without executing work', async () => {
+  window.history.replaceState(null, '', '#/constructor'); const h = harness();
+  await screen.findByRole('heading', { name: 'Agent Room', level: 1 });
+  expect(h.client.start).not.toHaveBeenCalled(); expect(document.title).toBe('THALA · Agent Room');
 });

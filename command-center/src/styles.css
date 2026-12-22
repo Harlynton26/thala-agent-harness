@@ -479,3 +479,30 @@ footer{
 .approval-check{display:flex;align-items:flex-start;gap:10px;margin:18px 0}
 .approval-check input{width:auto;flex:none;margin-top:5px}
 .digest,.change-file h3{overflow-wrap:anywhere}
+.git-facts{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px}.git-facts dd{margin:0;overflow-wrap:anywhere}
+.git-files{list-style:none;padding:0}.git-files li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:8px 0}.git-files label{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}.git-files input{width:auto;flex:none}
+#git pre{max-height:400px;overflow:auto;max-width:100%}.git-review{border:1px solid #D6B37A;padding:16px;margin-top:24px;border-radius:8px}.git-review code,#git p code{overflow-wrap:anywhere}
+
+/* The shell owns navigation and state; only the active view owns scroll space. */
+.shell { height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
+.app-header { min-width: 0; padding: 12px 3vw; gap: 18px; }
+.app-header .brand { flex-shrink: 0; }
+.app-header .mode { margin-left: auto; }
+.app-header .connection { margin-left: 0; }
+.app-navigation { display: flex; gap: 4px; padding: 8px 3vw; overflow-x: auto; border-bottom: 1px solid var(--border, #2e4c64); background: #0a1a2b; }
+.app-navigation a { flex: 0 0 auto; padding: 10px 13px; color: #E7EAEF; text-decoration: none; border: 1px solid transparent; border-radius: 6px; }
+.app-navigation a[aria-current="page"] { color: #D6B37A; background: #0F2D4A; border-color: #D6B37A; }
+.app-navigation a:focus-visible { outline: 2px solid #D6B37A; outline-offset: -3px; }
+.shell > main { height: 100%; margin: 0 auto; align-self: stretch; min-height: 0; min-width: 0; width: 100%; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: 24px 3vw; }
+.shell > main:focus { outline: none; }
+.shell .page-heading h1 { margin-top: 0; }
+@media (max-width: 800px) {
+  .app-header { gap: 8px 14px; padding: 10px 4vw; }
+  .app-header .brand { margin-right: auto; }
+  .app-header .mode { margin-left: 0; font-size: 10px; }
+  .app-header .connection { font-size: 12px; }
+  .app-header .run-status { font-size: 12px; }
+  .app-navigation { padding: 6px 3vw; }
+  .app-navigation a { padding: 9px 11px; }
+  .shell > main { padding: 20px 4vw; }
+}

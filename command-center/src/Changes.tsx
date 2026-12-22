@@ -8,13 +8,17 @@ export function readableDiff(before: string | null, after: string): { kind: stri
   while (suffix < old.length - prefix && suffix < next.length - prefix && old[old.length - suffix - 1] === next[next.length - suffix - 1]) suffix++;
   return [...old.slice(Math.max(0, prefix - 3), prefix).map(text => ({ kind: 'context', text })), ...old.slice(prefix, old.length - suffix).map(text => ({ kind: 'removed', text })), ...next.slice(prefix, next.length - suffix).map(text => ({ kind: 'added', text })), ...next.slice(next.length - suffix, next.length - suffix + 3).map(text => ({ kind: 'context', text }))];
 }
-export function Changes({ client, connected }: { client?: ChangesClient | undefined; connected: boolean }) {
+export function useChangesController({ client, connected }: { client?: ChangesClient | undefined; connected: boolean }) {
   const [views, setViews] = useState<ChangeView[]>([]), [selected, setSelected] = useState(''), [reviewed, setReviewed] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [git, setGit] = useState<GitInspection | null>(null), [path, setPath] = useState('');
   const generation = useRef(0); const view = views.find(item => item.proposal.id === selected);
   async function action(operation: () => Promise<void>) { const version = ++generation.current; setBusy(true); setError(''); setReviewed(''); try { await operation(); } catch { if (version === generation.current) setError('Operation rejected or unavailable. Reload proposals; interrupted applications require manual reconciliation.'); } finally { if (version === generation.current) setBusy(false); } }
   async function reload() { if (!client) return; const version = generation.current; const items = await client.list(); if (version === generation.current) { setViews(items); setReviewed(''); setSelected(value => items.some(item => item.proposal.id === value) ? value : items[0]?.proposal.id ?? ''); } }
   useEffect(() => { generation.current++; setViews([]); setSelected(''); setReviewed(''); setGit(null); if (connected && client) void action(reload); return () => { generation.current++; }; }, [client, connected]);
+  return { client, connected, views, setViews, selected, setSelected, reviewed, setReviewed, busy, error, git, setGit, path, setPath, generation, view, action, reload };
+}
+export function ChangesView({ controller }: { controller: ReturnType<typeof useChangesController> }) {
+  const { client, connected, views, setViews, selected, setSelected, reviewed, setReviewed, busy, error, git, setGit, path, setPath, generation, view, action, reload } = controller;
   return <section className="panel" id="changes" aria-labelledby="changes-title"><h2 id="changes-title">Changes</h2><p className="muted">Agent proposals are untrusted data. Review exact paths and contents before approving. CLI agents remain read-only.</p>
     {error && <p role="alert" className="error-banner">{error}</p>}
     <div className="controls"><button disabled={!client || !connected || busy} onClick={() => void action(reload)}>Reload proposals</button><button disabled={!client || !connected || busy} onClick={() => void action(async () => { const version = generation.current; await client!.offline(); if (version === generation.current) await reload(); })}>Run offline proposal agent</button></div>
@@ -28,4 +32,9 @@ export function Changes({ client, connected }: { client?: ChangesClient | undefi
     {!views.length && <p className="muted">No proposals in the connected workspace. Connect a workspace, then reload. Offline proposal generation never applies files.</p>}
     <h3>Git inspection</h3><p className="small muted">Read-only, bounded inspection. Sensitive/unsupported paths are excluded. No staging, commits or pushes.</p><div className="controls"><button disabled={!client || !connected || busy} onClick={() => void action(async () => { const version = generation.current; const value = await client!.gitStatus(); if (version === generation.current) setGit(value); })}>Read Git status</button><label>Relative source file<input value={path} maxLength={2048} onChange={event => setPath(event.target.value)}/></label><button disabled={!client || !connected || busy || !path} onClick={() => void action(async () => { const version = generation.current; const value = await client!.gitDiff(path); if (version === generation.current) setGit(value); })}>Read Git diff</button></div>{git && <div><p>Git: {git.status}{git.truncated && ' · output limit reached'}</p><pre aria-label="Git inspection">{git.text}</pre></div>}
   </section>;
+}
+
+export function Changes(props: Parameters<typeof useChangesController>[0]) {
+  const controller = useChangesController(props);
+  return <ChangesView controller={controller}/>;
 }

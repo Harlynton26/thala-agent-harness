@@ -1,6 +1,12 @@
 import type { Snapshot, WorkflowId } from '../server/contracts.js';
 import type { LocalStatus, WorkspaceFile, WorkspaceListing } from '../server/local-contracts.js';
 import type { ChangeView, GitInspection } from '../server/change-contracts.js';
+import type { GitActionView, GitState } from '../server/git-contracts.js';
+export interface GitClient {
+  state(): Promise<GitState>; actions(): Promise<GitActionView[]>;
+  prepare(kind: 'stage'|'commit'|'push', data: { fingerprint: string; paths?: string[]; message?: string; remote?: string }): Promise<GitActionView>;
+  approve(id: string, digest: string): Promise<GitActionView>;
+}
 export interface ChangesClient {
   list(): Promise<ChangeView[]>;
   offline(): Promise<ChangeView>;
@@ -27,6 +33,7 @@ export interface CenterClient {
   select(id: string): Promise<void>;
   readonly local?: LocalClient;
   readonly changes?: ChangesClient;
+  readonly git?: GitClient;
 }
 export function parseSnapshot(value: unknown): Snapshot {
   if (!value || typeof value !== 'object' || !('agents' in value) || !Array.isArray(value.agents)
@@ -48,12 +55,13 @@ export function createClient(): CenterClient {
     const response = await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'x-thala-token': token }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error(response.status === 409 ? 'The workflow state changed. Check the event stream and try again.' : 'The local server rejected this operation.');
   }
-  async function local<T>(path: string, body: object): Promise<T> {
-    const response = await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'x-thala-token': token }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+  async function local<T>(path: string, body: object, timeout = 5000): Promise<T> {
+    const response = await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'x-thala-token': token }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw new Error('Local access rejected or unavailable. Check the host approvals and connection.');
     return await response.json() as T;
   }
   return {
+    git: { state: () => local('/api/repository/state', {}, 20000), actions: () => local('/api/repository/actions', {}), prepare: (kind, data) => local('/api/repository/prepare', { kind, data }, 20000), approve: (id, digest) => local('/api/repository/approve', { id, digest }, 65000) },
     changes: { list: () => local('/api/changes/list', {}), offline: () => local('/api/changes/offline', {}), apply: (id, digest, paths) => local('/api/changes/apply', { id, digest, paths }), gitStatus: () => local('/api/git/status', {}), gitDiff: path => local('/api/git/diff', { path }) },
     local: {
       status: () => local('/api/local/status', {}), connectWorkspace: id => local('/api/workspace/connect', { id }), disconnectWorkspace: () => local('/api/workspace/disconnect', {}),

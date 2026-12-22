@@ -222,6 +222,7 @@ export class LocalAccess {
     }
     return root;
   }
+  async repositoryIdentity(): Promise<string> { return rootIdentity(await this.workspaceRoot()); }
 }
 function probe(approved: PreviewApproval): Promise<LocalStatus['preview']> {
   const url = new URL(approved.origin); const base = { id: approved.id, origin: approved.origin, embedding: 'unknown' as const };
