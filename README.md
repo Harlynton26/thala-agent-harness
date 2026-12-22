@@ -10,9 +10,9 @@ GitHub repository: [Harlynton26/thala-agent-harness](https://github.com/Harlynto
 
 Optional local history preserves execution/verification evidence and reserves host-identified non-repeatable operations before dispatch. Interrupted or ambiguous work requires reconciliation; no automatic retries or exactly-once external guarantee. No runtime dependency was added. See [configuration, failure attribution and recovery boundaries](docs/execution-history.md). Run `npm run demo:history` and `npm run benchmark:history`; benchmark exit 1 retains unresolved original findings.
 
-## Local Command Center (Phase 3A)
+## Local Agent Room
 
-The optional React/TypeScript/Vite interface lives in its own `command-center/` package. The core still has zero runtime dependencies and can be used directly without installing the interface. The local Node server runs only predefined mock workflows; CLI and HTTP integrations are disabled in this application.
+The optional React/TypeScript/Vite interface lives in its own `command-center/` package. The core still has zero runtime dependencies and can be used directly without installing the interface. Configure agents and sequential workflows, inspect actual requests/responses and verification in the Agent Room, and continue or cancel at declared review boundaries. The loopback application uses durable local history and enables only offline connections; CLI and HTTP integrations remain disabled.
 
 ```sh
 npm ci
@@ -23,7 +23,7 @@ npm run center
 
 Open **http://127.0.0.1:4173** using that exact address. `npm run center` builds both packages and starts the loopback-only server. Stop it with Ctrl+C. Launch the signal survey for three independently verified tasks and two handoffs, or select the verification challenge to observe an incorrect nonempty response fail acceptance and block the final agent. Cancel run uses the engine's AbortSignal, including during verification. These are offline simulations, with actual engine events and measured durations rather than live provider executions.
 
-See [Command Center architecture, security boundaries, testing, and limitations](docs/command-center.md). Phase 2B was validated and checkpointed locally as `226c021` before this work; nothing has been pushed.
+See [Agent Room configuration, adapter development, security and recovery](docs/agent-room.md) and [ACP compatibility research](docs/acp-compatibility.md). Phase 3C.2 is checkpointed locally as `d223971`; nothing has been pushed. `npm run demo:configuration` demonstrates the provider-neutral configuration API offline.
 
 ## Run and test
 

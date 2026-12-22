@@ -7,7 +7,7 @@ import { ExecutionControl, validateOptions, validateTimeout } from './execution-
 import { AgentExecutionError } from './adapter-agent.js';
 import { checkedAgentResult } from './agent-result.js';
 import { TaskPolicies } from './task-policy.js';
-import type { ExecutionEvent, ExecutionLogger, ExecutionMetadata, ExecutionResult, OrchestrationPolicy, RunOptions, TaskResult, TaskSpec, TokenUsage, Verification } from './types.js';
+import type { ExecutionEvent, ExecutionHooks, ExecutionLogger, ExecutionMetadata, ExecutionResult, OrchestrationPolicy, RunOptions, TaskResult, TaskSpec, TokenUsage, Verification } from './types.js';
 
 function requireSynchronousStorage(action: () => void): void {
   const returned: unknown = action();
@@ -21,8 +21,10 @@ export class SequentialOrchestrator {
   private readonly policies: TaskPolicies;
   private readonly operations = new Map<string, LogicalOperation>();
   private readonly persistence: ExecutionPersistence | undefined;
-  constructor(private readonly registry: AgentRegistry, private readonly logger: ExecutionLogger, private readonly verifier: VerificationEngine, policy?: OrchestrationPolicy, persistence?: ExecutionPersistence) {
+  constructor(private readonly registry: AgentRegistry, private readonly logger: ExecutionLogger, private readonly verifier: VerificationEngine, policy?: OrchestrationPolicy, persistence?: ExecutionPersistence, private readonly hooks: ExecutionHooks = {}) {
     this.policies = new TaskPolicies(verifier, policy);
+    if (!hooks || Object.getPrototypeOf(hooks) !== Object.prototype || Object.values(Object.getOwnPropertyDescriptors(hooks)).some(item => !('value' in item)) || Object.keys(hooks).some(key => key !== 'beforeTask') || hooks.beforeTask !== undefined && typeof hooks.beforeTask !== 'function') throw new Error('Invalid execution hooks');
+    this.hooks = Object.freeze(hooks.beforeTask ? { beforeTask: hooks.beforeTask.bind(hooks) } : {});
     if (persistence !== undefined) {
       if (!persistence || Object.getPrototypeOf(persistence) !== Object.prototype || Object.values(Object.getOwnPropertyDescriptors(persistence)).some(item => !('value' in item)) || Object.keys(persistence).some(key => !['history', 'operations'].includes(key))) throw new Error('Invalid execution persistence configuration');
       if (typeof persistence.history?.record !== 'function' || typeof persistence.history?.reserve !== 'function' || !persistence.operations || Object.getPrototypeOf(persistence.operations) !== Object.prototype) throw new Error('Invalid execution persistence configuration');
@@ -101,6 +103,7 @@ export class SequentialOrchestrator {
           emit({ ...identity, type: 'task.started' });
           const handoff = task.handoffFrom === undefined ? undefined : outputs.get(task.handoffFrom);
           try {
+            if (this.hooks.beforeTask) await control.wait(() => this.hooks.beforeTask!(task, Object.freeze({ signal: control.signal, ...durableIdentity })));
             if (task.handoffFrom !== undefined && task.handoffContract) {
               stage = 'verification';
               persist('task.handoff_check_started', durableIdentity, { sourceTaskId: task.handoffFrom });

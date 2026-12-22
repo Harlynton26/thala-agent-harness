@@ -21,7 +21,7 @@ The unchanged original fixtures supply no persistence policy or logical IDs, so 
 
 ## Integration and identity
 
-`LocalExecutionHistory` uses Node built-ins only: no new runtime dependency, database, provider or network service. The core remains usable without storage. The Command Center remains an in-memory offline demonstration and gains no filesystem API.
+`LocalExecutionHistory` uses Node built-ins only: no new runtime dependency, database, provider or network service. The core remains usable without storage. At the Phase 3C.2 checkpoint the interface was an in-memory offline demonstration. The subsequent [Agent Room](agent-room.md) connects it to a host-fixed local history directory without exposing a filesystem API.
 
 ```ts
 const history = new LocalExecutionHistory(approvedAbsoluteDirectory, {

@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CommandController } from './controller.js';
-import { workflowIds, type WorkflowId } from './contracts.js';
+import { strictJson } from '../../dist/src/deterministic.js';
 
 class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -14,7 +14,7 @@ const securityHeaders = {
   'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY',
   'cache-control': 'no-store',
 };
-async function jsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function jsonBody(req: IncomingMessage, limit = 1024): Promise<Record<string, unknown>> {
   if (req.headers['content-type'] !== 'application/json') throw new RequestError(415, 'Use application/json');
   const chunks: Buffer[] = [];
   await new Promise<void>((resolve, reject) => {
@@ -25,13 +25,13 @@ async function jsonBody(req: IncomingMessage): Promise<Record<string, unknown>> 
     const end = () => { cleanup(); resolve(); };
     const data = (chunk: Buffer) => {
       size += chunk.byteLength;
-      if (size > 1024) { cleanup(); req.resume(); reject(new RequestError(413, 'Request body is too large')); }
+      if (size > limit) { cleanup(); req.resume(); reject(new RequestError(413, 'Request body is too large')); }
       else chunks.push(chunk);
     };
     req.on('data', data); req.once('end', end); req.once('error', error); req.once('aborted', aborted);
   });
   try {
-    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+    const value: unknown = strictJson(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
     return value as Record<string, unknown>;
   } catch { throw new RequestError(400, 'Expected a JSON object'); }
@@ -102,15 +102,24 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
           send(controller.snapshot());
           return;
         }
-        if (req.method === 'POST' && (path === '/api/runs' || path === '/api/runs/current/cancel')) {
+        if (req.method === 'POST' && ['/api/runs', '/api/runs/current/cancel', '/api/configuration', '/api/runs/current/continue', '/api/history/select'].includes(path)) {
           if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request is required');
-          const body = await jsonBody(req);
+          const body = await jsonBody(req, path === '/api/configuration' ? 32768 : 1024);
           if (path === '/api/runs') {
-            if (Object.keys(body).length !== 1 || !workflowIds.includes(body.workflow as WorkflowId)) throw new RequestError(400, 'Choose a predefined offline workflow');
-            try { controller.start(body.workflow as WorkflowId); } catch { throw new RequestError(409, 'A workflow is already active'); }
-          } else {
+            if (Object.keys(body).length !== 1 || typeof body.workflow !== 'string' || !controller.hasWorkflow(body.workflow)) throw new RequestError(400, 'Choose a configured offline workflow');
+            try { controller.start(body.workflow); } catch { throw new RequestError(409, 'Run rejected: active workflow, review requirement, or required history unavailable'); }
+          } else if (path === '/api/runs/current/cancel') {
             if (Object.keys(body).length !== 0) throw new RequestError(400, 'Cancellation accepts no arguments');
             try { controller.cancel(); } catch { throw new RequestError(409, 'No active workflow'); }
+          } else if (path === '/api/configuration') {
+            if (Object.keys(body).length !== 1 || !Object.hasOwn(body, 'configuration')) throw new RequestError(400, 'Expected configuration only');
+            try { controller.configure(body.configuration); } catch { throw new RequestError(400, 'Configuration rejected: invalid fields, unsupported connection, active run, or required history unavailable'); }
+          } else if (path === '/api/history/select') {
+            if (Object.keys(body).length !== 1 || typeof body.id !== 'string') throw new RequestError(400, 'Expected a history identifier');
+            try { controller.select(body.id); } catch { throw new RequestError(409, 'History selection unavailable'); }
+          } else {
+            if (Object.keys(body).sort().join(',') !== 'boundaryId,note,roomId' || typeof body.roomId !== 'string' || typeof body.boundaryId !== 'string' || typeof body.note !== 'string') throw new RequestError(400, 'Expected explicit boundary identifiers and note');
+            try { controller.intervene(body.roomId, body.boundaryId, body.note); } catch { throw new RequestError(409, 'Human boundary unavailable or required history failed'); }
           }
           reply(res, 202, controller.snapshot()); return;
         }

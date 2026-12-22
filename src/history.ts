@@ -114,6 +114,7 @@ export class LocalExecutionHistory implements ExecutionHistory {
     const record: HistoryRecord = { version: 1, id: randomUUID(), timestamp: new Date().toISOString(), kind, ...fields, redacted: clean.redacted };
     this.writeExclusive(join(this.directory, 'records', `${record.id}.json`), record);
   }
+  sanitize<T>(value: T): { value: T; redacted: boolean } { const clean = this.sanitized(value); return { value: clean.value as T, redacted: clean.redacted }; }
   readRecords(): readonly HistoryRecord[] {
     return readdirSync(join(this.directory, 'records')).sort().map(name => {
       if (!/^[0-9a-f-]{36}\.json$/.test(name)) throw new Error('Unexpected history file');

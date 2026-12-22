@@ -5,6 +5,17 @@ afterEach(() => vi.unstubAllGlobals());
 it('rejects malformed snapshots', () => {
   for (const value of [null, [], {}, { agents: {}, workflows: [], run: null }]) expect(() => parseSnapshot(value)).toThrow();
 });
+it('rejects unordered history and unsupported human-boundary state', () => {
+  const run = { workflowId: 'custom', status: 'succeeded', durationMs: 1, startedAt: '', taskDurations: {}, events: [] };
+  expect(() => parseSnapshot({ ...snapshot, run: { ...run, room: [{ sequence: 2, kind: 'message', role: 'agent', text: 'late', timestamp: '', redacted: false }] } })).toThrow('unordered');
+  expect(() => parseSnapshot({ ...snapshot, run: { ...run, boundary: { id: 'stale', taskId: 'step' } } })).toThrow('boundary');
+});
+it('configuration, intervention and history requests use bounded authenticated POSTs without replay', async () => {
+  const fetcher = vi.fn().mockImplementation(async () => new Response('{}', { status: 202 })); vi.stubGlobal('fetch', fetcher); const client = createClient();
+  await client.configure({ agents: [], workflows: [] }); await client.intervene('room', 'boundary', 'human note'); await client.select('saved-room');
+  expect(fetcher.mock.calls.map(call => call[0])).toEqual(['/api/configuration', '/api/runs/current/continue', '/api/history/select']); expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual({ roomId: 'room', boundaryId: 'boundary', note: 'human note' });
+  expect(fetcher.mock.calls.every(call => call[1].method === 'POST' && call[1].credentials === 'omit')).toBe(true);
+});
 it('does not retry a failed session request', async () => {
   const fetcher = vi.fn().mockRejectedValue(new Error('offline'));
   vi.stubGlobal('fetch', fetcher);

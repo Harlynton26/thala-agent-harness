@@ -4,6 +4,7 @@ export function duration(ms: number | undefined): string {
 }
 export function taskState(snapshot: Snapshot, taskId: string): string {
   const run = snapshot.run;
+  if (run?.status === 'running' && run.boundary?.taskId === taskId) return 'awaiting-human';
   const result = run?.result?.results.find(item => item.taskId === taskId);
   if (result) return result.status === 'failed' ? `${result.failureKind}-failed` : result.status;
   const events = run?.events.filter(item => item.taskId === taskId) ?? [];
@@ -17,5 +18,5 @@ export function taskState(snapshot: Snapshot, taskId: string): string {
 }
 export function label(value: string): string {
   const labels: Record<string, string> = { registered: 'Registered', running: 'Executing', succeeded: 'Verified', failed: 'Failed', 'verification-failed': 'Verification failed', 'execution-failed': 'Execution failed', 'handoff-failed': 'Handoff failed', review_required: 'Human review required', skipped: 'Skipped', cancelled: 'Cancelled', timed_out: 'Timed out', error: 'Engine error' };
-  return labels[value] ?? value;
+  return value === 'awaiting-human' ? 'Awaiting human' : labels[value] ?? value;
 }

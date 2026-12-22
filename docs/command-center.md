@@ -1,5 +1,7 @@
 # THALA Command Center · Phase 3A
 
+Historical Phase 3A design. The current interface is [THALA Agent Room](agent-room.md), with configurable offline workflows and durable local conversation history. Fixed-workflow/in-memory descriptions below apply to that earlier checkpoint.
+
 ## Scope and setup
 
 An optional local application consumes THALA's existing orchestration engine. React, React DOM, Vite, and interface test dependencies are confined to `command-center/package.json` and its lockfile. The root engine retains zero runtime dependencies, its existing public API, CLI/API adapters, and standalone demonstrations. No engine source files were changed in Phase 3A.

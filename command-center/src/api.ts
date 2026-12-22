@@ -3,11 +3,22 @@ export interface CenterClient {
   connect(signal: AbortSignal, snapshot: (value: Snapshot) => void): Promise<void>;
   start(workflow: WorkflowId): Promise<void>;
   cancel(): Promise<void>;
+  configure(configuration: unknown): Promise<void>;
+  intervene(roomId: string, boundaryId: string, note: string): Promise<void>;
+  select(id: string): Promise<void>;
 }
 export function parseSnapshot(value: unknown): Snapshot {
   if (!value || typeof value !== 'object' || !('agents' in value) || !Array.isArray(value.agents)
     || !('workflows' in value) || !Array.isArray(value.workflows) || !('run' in value)) throw new Error('Invalid local engine snapshot');
-  return value as Snapshot;
+  const snapshot = value as Snapshot;
+  if (snapshot.agents.length > 8 || snapshot.workflows.length > 8 || snapshot.agents.some(agent => !agent || typeof agent.id !== 'string' || typeof agent.name !== 'string' || typeof agent.role !== 'string') || snapshot.workflows.some(workflow => !workflow || typeof workflow.id !== 'string' || typeof workflow.name !== 'string' || !Array.isArray(workflow.tasks) || workflow.tasks.length > 8)) throw new Error('Invalid local configuration snapshot');
+  const run = snapshot.run;
+  if (run !== null) {
+    if (!run || typeof run.workflowId !== 'string' || !['running', 'succeeded', 'failed', 'cancelled', 'timed_out', 'error'].includes(run.status) || !Array.isArray(run.events) || run.events.length > 128 || typeof run.durationMs !== 'number' || !Number.isFinite(run.durationMs) || run.durationMs < 0 || typeof run.startedAt !== 'string' || !run.taskDurations || typeof run.taskDurations !== 'object') throw new Error('Invalid local run snapshot');
+    if (run.room !== undefined && (!Array.isArray(run.room) || run.room.length > 192 || run.room.some((entry, index) => !entry || entry.sequence !== index + 1 || typeof entry.text !== 'string' || typeof entry.timestamp !== 'string' || typeof entry.redacted !== 'boolean' || !['message', 'event', 'handoff', 'verification', 'human'].includes(entry.kind) || !['human', 'agent', 'engine'].includes(entry.role)))) throw new Error('Invalid or unordered room history');
+    if (run.boundary && (run.status !== 'running' || typeof run.id !== 'string' || typeof run.boundary.id !== 'string' || typeof run.boundary.taskId !== 'string')) throw new Error('Invalid human boundary');
+  }
+  return snapshot;
 }
 /** Fetch streaming allows a header token; credentials never enter a URL or localStorage. */
 export function createClient(): CenterClient {
@@ -58,14 +69,14 @@ export function createClient(): CenterClient {
           buffer += decoder.decode(chunk.value, { stream: true });
           let boundary: number;
           while ((boundary = buffer.indexOf('\n\n')) >= 0) {
-            if (boundary > 131072) throw new Error('Event stream exceeded its limit.');
+            if (boundary > 524288) throw new Error('Event stream exceeded its limit.');
             const frame = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
             if (!frame.startsWith('event: snapshot\ndata: ')) continue;
             receive(parseSnapshot(JSON.parse(frame.slice('event: snapshot\ndata: '.length))));
             ready = true;
             arm(45000);
           }
-          if (buffer.length > 131072) throw new Error('Event stream exceeded its limit.');
+          if (buffer.length > 524288) throw new Error('Event stream exceeded its limit.');
         }
       } catch (error) {
         if (control.signal.aborted) throw control.signal.reason;
@@ -80,5 +91,8 @@ export function createClient(): CenterClient {
     },
     start: workflow => post('/api/runs', { workflow }),
     cancel: () => post('/api/runs/current/cancel', {}),
+    configure: configuration => post('/api/configuration', { configuration }),
+    intervene: (roomId, boundaryId, note) => post('/api/runs/current/continue', { roomId, boundaryId, note }),
+    select: id => post('/api/history/select', { id }),
   };
 }

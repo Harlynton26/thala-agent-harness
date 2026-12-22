@@ -37,6 +37,10 @@ export interface RunOptions extends ExecutionOptions {
 }
 
 export interface ExecutionContext { readonly signal: AbortSignal; readonly runId?: string; readonly taskExecutionId?: string; readonly attemptId?: string; readonly logicalOperationId?: string }
+export interface ExecutionHooks {
+  /** Host-controlled pre-dispatch boundary, inside the task/run cancellation budget. */
+  beforeTask?(task: TaskSpec, context: ExecutionContext): Promise<void>;
+}
 export interface Interruption {
   readonly status: 'cancelled' | 'timed_out';
   readonly scope: 'run' | 'task' | 'verification' | 'subprocess' | 'http';

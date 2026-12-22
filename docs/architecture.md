@@ -2,7 +2,7 @@
 
 ## Component boundaries
 
-Optional durable execution is a required synchronous sink, configured separately from task plans through `ExecutionPersistence`. The engine writes effective plans, candidate/verification evidence and terminal outcomes through `ExecutionHistory`; `LocalExecutionHistory` implements bounded append-only local files and exclusive non-repeatable-operation reservations using Node built-ins. Host-owned logical IDs span runs; engine-generated run/task/attempt IDs identify individual executions. No persistent state is enabled implicitly in the Command Center. Recovery never replays an ambiguous action. See [storage protocol and trust boundaries](execution-history.md).
+Optional durable execution is a required synchronous sink, configured separately from task plans through `ExecutionPersistence`. The engine writes effective plans, candidate/verification evidence and terminal outcomes through `ExecutionHistory`; `LocalExecutionHistory` implements bounded append-only local files and exclusive non-repeatable-operation reservations using Node built-ins. Host-owned logical IDs span runs; engine-generated run/task/attempt IDs identify individual executions. The Agent Room launcher now enables a host-fixed local store; the engine remains independently usable without storage. Recovery never replays an ambiguous action. See [storage protocol and trust boundaries](execution-history.md).
 
 ```text
 CLI / application / tests
@@ -80,9 +80,9 @@ Core orchestration runs in one process with shared registered instances; CLI wor
 
 Node.js tests retain Phase 0 and Phase 1A coverage for assignment, sequencing, handoffs, evidence gating, malformed reports, and independent verification. Reliability tests use deferred promises, a virtual monotonic clock, and native timers to cover hanging/non-cooperative work, cancellation, deadline races, late resolutions/rejections, partial evidence, and timer/listener cleanup. Strict TypeScript checking covers the public API. Tests and the demo run without model API calls.
 
-## Optional local application (Phase 3A)
+## Optional local Agent Room
 
-The separate `command-center/` package adds a loopback Node HTTP boundary and React/Vite client consuming the existing engine. It imports core types and specific engine modules, not provider adapters. Only fixed offline workflows and cancellation are exposed. Core source and runtime dependencies are unchanged. See [Command Center](command-center.md) for event streaming, request validation, evidence display, and limitations.
+The separate `command-center/` package provides the loopback HTTP boundary and React/Vite Agent Room. Host-owned connection factories construct provider-neutral adapters from validated custom definitions. User workflows compile into explicit sequential task plans and mandatory verification policies. A pre-task hook supports declared human boundaries under cancellation/deadlines; it cannot override verification or permission policy. The supplied host enables only offline connections. Ordered room entries and results use the existing local history implementation; reconnect replaces a snapshot without replaying actions. See [Agent Room](agent-room.md) for configuration, security, recovery and limitations.
 
 ## Offline reliability benchmark (Phase 3B)
 
