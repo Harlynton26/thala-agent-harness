@@ -40,6 +40,12 @@ Installation downloads development dependencies. Tests and the demonstration run
 
 `npm run demo:api` uses an injected in-memory OpenAI response fixture through the HTTP adapter, orchestration, exact verification, and handoff pipeline. It needs no credentials, account, credits, or paid service and makes no HTTP request.
 
+## Reliability Benchmark (Phase 3B)
+
+Run `npm run benchmark` for 32 fixed offline scenarios, three isolated repetitions each. It writes machine-readable JSON and a human-readable report to `artifacts/reliability-benchmark/`. Exit 1 deliberately exposes false acceptance/rejection and unmet safety objectives; the current implementation is not expected to satisfy every reference. It makes no model calls and adds no runtime dependencies. See [benchmark methodology, research sources, outcomes, metrics, and limitations](docs/reliability-benchmark.md).
+
+Phase 3A and its reviewed connection recovery are checkpointed locally as `a15291f`; reconnect is manual and does not replay workflows. Keep the local server process running while using the interface.
+
 ## HTTP model adapters
 
 `HttpTransport` separates HTTP delivery from provider-specific encoding. `HttpModelAdapter` owns authorization, environment-only authentication, request/response bounds, deadlines, cancellation, and safe errors. `OpenAIAdapter` supplies the text-only Responses API protocol. `AdapterAgent` works with either CLI or HTTP adapters; the engine remains independent of providers.

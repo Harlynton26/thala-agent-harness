@@ -81,3 +81,7 @@ Node.js tests retain Phase 0 and Phase 1A coverage for assignment, sequencing, h
 ## Optional local application (Phase 3A)
 
 The separate `command-center/` package adds a loopback Node HTTP boundary and React/Vite client consuming the existing engine. It imports core types and specific engine modules, not provider adapters. Only fixed offline workflows and cancellation are exposed. Core source and runtime dependencies are unchanged. See [Command Center](command-center.md) for event streaming, request validation, evidence display, and limitations.
+
+## Offline reliability benchmark (Phase 3B)
+
+The separate `benchmark/` sources consume the existing engine through deterministic fixture agents and independent verifiers. A frozen reference manifest and an engine-independent scorer distinguish acceptance errors from operational violations. Each measured trial uses a fresh local Node subprocess with a restricted inherited environment, structured fixture arguments, and a parent watchdog. Results retain raw events/evidence and explicit metric availability. No provider, interface, storage, or new runtime dependency is required. Known limitations deliberately produce benchmark findings rather than changing the engine or oracle to obtain a green report. See [benchmark methodology and sources](reliability-benchmark.md).

@@ -18,7 +18,8 @@
     "demo:api": "npm run build && node dist/examples/api-demo.js",
     "center:build": "npm run build && npm --prefix command-center run build",
     "center:test": "npm run build && npm --prefix command-center test",
-    "center": "npm run center:build && npm --prefix command-center start"
+    "center": "npm run center:build && npm --prefix command-center start",
+    "benchmark": "npm run build && node dist/benchmark/run.js"
   },
   "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.9.3" }
 }

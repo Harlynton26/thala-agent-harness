@@ -81,7 +81,7 @@ Automated DOM checks and browser smoke tests do not establish full WCAG complian
 
 Phase 2B was reviewed, strictly type checked, tested (145 passing), and exercised through all three offline demos before local checkpoint `226c021`. License and origin were confirmed; staged content and whitespace were reviewed. No push occurred.
 
-Phase 3A validation on the same Windows/Node installation:
+Initial Phase 3A delivery validation on the same Windows/Node installation (the subsequent checkpoint review is recorded below):
 
 | Check | Result |
 | --- | --- |
@@ -109,7 +109,7 @@ Screenshots of the actual final build (no synthesized data):
 - [Mobile: full page](screenshots/command-center-mobile-full.jpg)
 - [Verification failure: rejected candidate, evidence, and skipped agent](screenshots/command-center-verification-failure.jpg)
 
-Phase 3A remains a reviewable local working-tree change; intent-to-add entries expose new files in `git diff` without staging their contents. Only the requested Phase 2B checkpoint was committed. No live model/provider call, CLI permission expansion, or GitHub push occurred.
+The initial Phase 3A delivery was a reviewable working-tree change. The subsequent connection review was validated and checkpointed locally as `a15291f`. No live model/provider call, CLI permission expansion, or GitHub push occurred.
 
 ## Remaining limits
 
@@ -123,6 +123,6 @@ Recommended next work is an accessibility review, additional browser/Windows-ver
 
 Connection readiness now requires the first valid event-stream snapshot, rather than merely a successful session fetch. The session/stream handshake has a five-second budget; a ready stream has a 45-second inactivity budget, refreshed by the server's 20-second heartbeats. Closing, aborting, malformed frames, rejected streams, and stalled requests clean up the client's timers and listeners. Complete frames are bounded individually so a coalesced response containing several valid frames does not falsely exceed the partial-frame limit.
 
-Reconnect remains explicit. It obtains a fresh ephemeral token and subscribes to the current server snapshot; it does not replay workflow-start requests or cancel an existing run. A server restart loses the previous in-memory run and rotates the token. Opening a browser tab does not install or supervise a background server. Run `npm run center` in a terminal and keep that process running while using the page; tool-started development processes may end when their execution session ends. Existing tabs can therefore outlive their server and require starting the server again, then Reconnect.
+Reconnect remains explicit. It obtains a fresh ephemeral token and subscribes to the current server snapshot; it does not replay workflow-start requests or cancel an existing run. A server restart loses the previous in-memory run and rotates the token. Opening a browser tab does not install or supervise a background server. Run `npm run center` in a terminal and keep that process running while using the page; tool-started development processes may end when their execution session ends. Existing tabs can therefore outlive their server and require starting the server again, then Reconnect. If the browser shows its own “site cannot be reached” page rather than the loaded application, start the server and reload the exact `http://127.0.0.1:4173` address first; there is no application Reconnect control on a browser-generated error page.
 
 The reviewed Phase 3A checkpoint passed 145 core tests, 13 server tests, 19 interface/client tests, strict root/app/server/config type checks, production builds, and all three offline demos. Browser checks covered successful verified handoffs, actual server stop/disconnected controls, restart and manual reconnect with fresh empty state and no workflow replay, reload, verification failure/skipped work, and cancellation. Timer-based tests cover silent-stream expiry and handshake stalls without waiting 45 real seconds. No core source, provider permissions, or runtime dependencies changed during this review.
