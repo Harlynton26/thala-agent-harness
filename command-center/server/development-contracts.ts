@@ -3,7 +3,7 @@ import type { ChangeView } from './change-contracts.js';
 export interface DevelopmentLimits { maxRequests: number; maxOutputTokens: number; runTimeoutMs: number; taskTimeoutMs: number }
 /** Host code only: never construct this factory from browser-supplied commands. */
 export interface DevelopmentConnection {
-  id: string; provider: string; models: string[]; maxOutputTokens: number;
+  id: string; provider: string; mode?: 'offline' | 'live'; models: string[]; maxOutputTokens: number;
   create(definition: AgentDefinition, limits: DevelopmentLimits): ModelAdapter;
 }
 export interface FunctionalCriterion { id: string; path: string; expected: string; referenceId: string }
