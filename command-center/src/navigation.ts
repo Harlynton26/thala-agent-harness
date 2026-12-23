@@ -4,11 +4,18 @@ export const views = [
   { id: 'agent-room', label: 'Agent Room' }, { id: 'workspace', label: 'Workspace' },
   { id: 'changes', label: 'Changes' }, { id: 'git', label: 'Git' },
   { id: 'preview', label: 'Preview' }, { id: 'verification', label: 'Verification' },
-  { id: 'logs', label: 'Logs' }, { id: 'settings', label: 'Settings' },
+  { id: 'logs', label: 'Logs' }, { id: 'history', label: 'Run history' }, { id: 'settings', label: 'Settings' },
 ] as const;
+export const primaryViews = ['workflows', 'agents', 'agent-room', 'workspace', 'settings'] as const;
+export const roomViews = ['agent-room', 'verification', 'logs', 'history'] as const;
+export const workspaceViews = ['workspace', 'changes', 'git', 'preview'] as const;
+const paths: Record<string,string> = {workspace:'workspace/files',changes:'workspace/changes',git:'workspace/git',preview:'workspace/preview',verification:'agent-room/verification',logs:'agent-room/events',history:'agent-room/history'};
+export const routePath = (id: string) => paths[id] ?? id;
+export const primaryFor = (id: string) => workspaceViews.includes(id as typeof workspaceViews[number]) ? 'workspace' : roomViews.includes(id as typeof roomViews[number]) ? 'agent-room' : id;
 type View = typeof views[number]['id'];
 function currentView(): View {
-  const value = window.location.hash.replace(/^#\/?/, '');
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const value = views.find(item => routePath(item.id) === raw)?.id ?? raw;
   const legacy: Record<string, View> = { main: 'agent-room', configuration: 'settings', history: 'logs' };
   return views.find(item => item.id === value)?.id ?? (Object.hasOwn(legacy, value) ? legacy[value]! : 'agent-room');
 }
@@ -29,7 +36,7 @@ export function useNavigation() {
     event.preventDefault();
     if (next === view) return;
     if (main.current) positions.current[view] = main.current.scrollTop;
-    window.history.pushState(null, '', `#/${next}`); setView(next);
+    window.history.pushState(null, '', `#/${routePath(next)}`); setView(next);
   }
   return { view, main, navigate, rememberScroll: () => { if (main.current) positions.current[view] = main.current.scrollTop; } };
 }

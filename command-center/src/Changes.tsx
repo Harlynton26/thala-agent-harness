@@ -19,7 +19,7 @@ export function useChangesController({ client, connected }: { client?: ChangesCl
 }
 export function ChangesView({ controller }: { controller: ReturnType<typeof useChangesController> }) {
   const { client, connected, views, setViews, selected, setSelected, reviewed, setReviewed, busy, error, git, setGit, path, setPath, generation, view, action, reload } = controller;
-  return <section className="panel" id="changes" aria-labelledby="changes-title"><h2 id="changes-title">Changes</h2><p className="muted">Agent proposals are untrusted data. Review exact paths and contents before approving. CLI agents remain read-only.</p>
+  return <section className="panel" id="changes" aria-labelledby="changes-title"><h2 id="changes-title">Proposal history</h2><p className="muted">Agent proposals are untrusted data. Review exact paths and contents before approving. CLI agents remain read-only.</p>
     {error && <p role="alert" className="error-banner">{error}</p>}
     <div className="controls"><button disabled={!client || !connected || busy} onClick={() => void action(reload)}>Reload proposals</button><button disabled={!client || !connected || busy} onClick={() => void action(async () => { const version = generation.current; await client!.offline(); if (version === generation.current) await reload(); })}>Run offline proposal agent</button></div>
     <label>Proposal<select value={selected} disabled={busy || !connected} onChange={event => { setSelected(event.target.value); setReviewed(''); }}><option value="">Choose a proposal</option>{views.map(item => <option key={item.proposal.id} value={item.proposal.id}>{item.proposal.author.id} · {item.status} · {item.proposal.id.slice(0, 8)}</option>)}</select></label>

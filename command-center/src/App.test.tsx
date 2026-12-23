@@ -6,7 +6,7 @@ import type { Snapshot } from '../server/contracts.js';
 import { duration, label, taskState } from './view-model.js';
 
 afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
-function go(name: string) { fireEvent.click(screen.getByRole('link', { name })); }
+function go(name: string) { if (['Changes','Git','Preview','Files'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Workspace'})); if (['Verification','Logs','Run history'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Agent Room'})); fireEvent.click(screen.getByRole('link', { name })); }
 function initial(): Snapshot {
   const tasks = ['survey', 'analyze', 'seal'].map((id, i) => ({ id, agentId: ['oracle', 'nautilus', 'aegis'][i]!, instruction: 'Offline fixture', input: '', acceptanceCriteria: [{ id: 'exact', description: 'Match the fixed reference.', verifierId: 'text.equals', expected: ['SIGNAL: ATLAS-07', 'PATTERN: STABLE', 'REPORT: VERIFIED'][i]! }] }));
   return { agents: [{ id: 'oracle', name: 'ORACLE', role: 'Signal cartographer', glyph: '01' }, { id: 'nautilus', name: 'NAUTILUS', role: 'Pattern analyst', glyph: '02' }, { id: 'aegis', name: 'AEGIS', role: 'Report custodian', glyph: '03' }], workflows: [{ id: 'atlas-survey', name: 'Survey', description: '', tasks }, { id: 'verification-check', name: 'Challenge', description: '', tasks }], run: null };
@@ -64,11 +64,11 @@ describe('THALA Agent Room interface', () => {
     value.run!.result = { runId: 'fixture', status: 'failed', results: [{ taskId: 'survey', agentId: 'oracle', status: 'failed', failureKind: 'verification', output, error: 'Reference mismatch', verification: { status: 'failed', criteria: [{ criterionId: 'exact', verifierId: 'text.equals', status: 'failed', reason: 'Output differs from expected text', evidence: [{ description: 'Exact text comparison', expected: 'SIGNAL: ATLAS-07', actual: output }] }] } }] };
     h.publish(value);
     expect(screen.getByText('3 events')).toBeTruthy();
-    expect(screen.getByText('task.verification_failed')).toBeTruthy();
+    go('Logs'); expect(screen.getByText(/task.verification_failed/)).toBeTruthy();
     expect(screen.getByText(/1.23s/)).toBeTruthy();
     go('Verification');
     expect(screen.getAllByText(output).length).toBeGreaterThan(0);
-    expect(document.querySelector('img')).toBe(null);
+    expect(screen.getByRole('main').querySelector('img')).toBe(null);
     expect(screen.getByText('Reference mismatch')).toBeTruthy();
     expect(screen.getByText('Output differs from expected text')).toBeTruthy();
     expect(screen.getByText('Exact text comparison')).toBeTruthy();
@@ -158,7 +158,7 @@ describe('durable Agent Room controls', () => {
   });
   it('loads a saved run without starting execution and shows recovery provenance', async () => {
     const value = initial(); value.history = [{ id: 'saved-room', workflowId: 'atlas-survey', startedAt: '2026-12-20T12:00:00.000Z', status: 'succeeded' }];
-    const h = harness(value); await screen.findByText('Engine connected'); go('Logs'); fireEvent.change(screen.getByRole('combobox', { name: 'Saved run' }), { target: { value: 'saved-room' } }); await waitFor(() => expect(h.client.select).toHaveBeenCalledWith('saved-room')); expect(h.client.start).not.toHaveBeenCalled();
+    const h = harness(value); await screen.findByText('Engine connected'); go('Run history'); fireEvent.change(screen.getByRole('combobox', { name: 'Saved run' }), { target: { value: 'saved-room' } }); await waitFor(() => expect(h.client.select).toHaveBeenCalledWith('saved-room')); expect(h.client.start).not.toHaveBeenCalled();
     const recovered = running(); recovered.run!.status = 'succeeded'; recovered.run!.recovered = true; h.publish(recovered); go('Agent Room'); expect(screen.getByText(/Recovered from durable local history/)).toBeTruthy(); expect(screen.queryByRole('button', { name: 'Continue task' })).toBe(null);
   });
   it('sends user configuration only through validation and keeps host policy out of editable grants', async () => {

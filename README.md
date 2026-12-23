@@ -211,3 +211,5 @@ Interface navigation and state ownership: [Application shell](docs/application-s
 Agent-assisted development, scoped authorization, independent checks, and offline fixtures: [Development workflow](docs/agent-assisted-development.md).
 
 Functional process checks do not isolate hostile project code or prove arbitrary semantic correctness. The development benchmark deliberately retains a forged-receipt false acceptance; review the workflow guide before enabling live use.
+
+Interface redesign: [design rationale, navigation and validation](docs/interface-design.md). Five primary sections retain the same engine and approval boundaries.

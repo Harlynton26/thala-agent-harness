@@ -15,3 +15,7 @@ The confirmed failure mechanism is conservative refusal at the state/approval bo
 ## Follow-up diagnostic hardening
 
 The application now labels unavailable inspections as `inspection_deadline`, `command_failed`, or `review_required` without returning raw command output. Preparation rejects an empty/invalid fingerprint before any Git capture or action. Both Git demonstrations check `available` before preparing every stage/commit/push. An isolated deterministic fault-injection test reproduces the unavailable-inspection/empty-fingerprint path and confirms that no action is recorded or dispatched. This confirms that failure mechanism, not the unrecorded historical trigger; the original specific capture failure remains unknowable from its old generic log. Neither original log was modified.
+
+## Interface redesign investigation
+
+Before checkpoint df851b1, an isolated read-only capture of the approved THALA tree reproduced `review_required` with the internal cause `Repository review size limit` (524288-byte assembled review ceiling). This current observation does not retroactively establish the old demo trigger. The ceiling and all other safeguards remain unchanged. The interface now explains safe possible causes and host remediation; it neither logs raw capture errors nor offers a bypass.
