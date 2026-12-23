@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Changes, readableDiff } from './Changes.js';
+import { Changes, ChangesView, useChangesController, readableDiff } from './Changes.js';
 import type { ChangesClient } from './api.js';
 import type { ChangeView } from '../server/change-contracts.js';
 afterEach(cleanup);
@@ -32,3 +32,5 @@ it('ignores a late offline-agent response after disconnect without restoring an 
   const rendered = render(<Changes client={api} connected/>); await screen.findByRole('checkbox'); fireEvent.click(screen.getByRole('button', { name: 'Run offline proposal agent' }));
   rendered.rerender(<Changes client={api} connected={false}/>); finish(view()); await waitFor(() => expect(screen.queryByRole('checkbox')).toBe(null)); expect(api.apply).not.toHaveBeenCalled(); expect(api.list).toHaveBeenCalledTimes(1);
 });
+
+it('does not repeat a development proposal in general history and does not apply or remove its durable record',async()=>{const api=client();function OtherProposals(){const controller=useChangesController({client:api,connected:true});return <ChangesView controller={controller} omitProposalId="proposal-one"/>;}render(<OtherProposals/>);await waitFor(()=>expect(api.list).toHaveBeenCalledOnce());expect(screen.queryByLabelText('Proposed diff src/test.ts')).toBe(null);expect(screen.queryByRole('checkbox')).toBe(null);expect(screen.getByText('No other proposals in the connected workspace.')).toBeTruthy();expect(api.apply).not.toHaveBeenCalled();expect((await api.list())[0]!.proposal.id).toBe('proposal-one');});

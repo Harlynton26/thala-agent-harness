@@ -212,4 +212,4 @@ Agent-assisted development, scoped authorization, independent checks, and offlin
 
 Functional process checks do not isolate hostile project code or prove arbitrary semantic correctness. The development benchmark deliberately retains a forged-receipt false acceptance; review the workflow guide before enabling live use.
 
-Interface redesign: [design rationale, navigation and validation](docs/interface-design.md). Five primary sections retain the same engine and approval boundaries.
+Current interface: [permanent design system](docs/DESIGN-SYSTEM.md), with four text-only primary destinations and Sea Glass (default)/Obsidian appearance preferences. The [previous design review](docs/interface-design.md) is preserved as historical validation.

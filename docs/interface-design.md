@@ -1,4 +1,6 @@
-# THALA development environment — owner review
+# THALA development environment — previous owner review
+
+This records the five-section interface preserved at checkpoint c352323. The current four-section interface follows [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); its review is in [design-system-review.md](design-system-review.md).
 
 ## Checkpoint and scope
 

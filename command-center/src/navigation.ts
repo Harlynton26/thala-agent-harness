@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 export const views = [
-  { id: 'workflows', label: 'Workflows' }, { id: 'agents', label: 'Agents' },
+  { id: 'workflows', label: 'Workflows' }, { id: 'agents', label: 'Agent Registry' },
   { id: 'agent-room', label: 'Agent Room' }, { id: 'workspace', label: 'Workspace' },
   { id: 'changes', label: 'Changes' }, { id: 'git', label: 'Git' },
   { id: 'preview', label: 'Preview' }, { id: 'verification', label: 'Verification' },
-  { id: 'logs', label: 'Logs' }, { id: 'history', label: 'Run history' }, { id: 'settings', label: 'Settings' },
+  { id: 'logs', label: 'Logs' }, { id: 'history', label: 'Run History' }, { id: 'settings', label: 'Settings' },
 ] as const;
-export const primaryViews = ['workflows', 'agents', 'agent-room', 'workspace', 'settings'] as const;
-export const roomViews = ['agent-room', 'verification', 'logs', 'history'] as const;
+export const primaryViews = ['workflows', 'agent-room', 'workspace', 'settings'] as const;
+export const roomViews = ['agent-room', 'agents', 'verification', 'history', 'logs'] as const;
 export const workspaceViews = ['workspace', 'changes', 'git', 'preview'] as const;
-const paths: Record<string,string> = {workspace:'workspace/files',changes:'workspace/changes',git:'workspace/git',preview:'workspace/preview',verification:'agent-room/verification',logs:'agent-room/events',history:'agent-room/history'};
+const paths: Record<string,string> = {agents:'agent-room/agents',workspace:'workspace/files',changes:'workspace/changes',git:'workspace/git',preview:'workspace/preview',verification:'agent-room/verification',logs:'agent-room/events',history:'agent-room/history'};
 export const routePath = (id: string) => paths[id] ?? id;
 export const primaryFor = (id: string) => workspaceViews.includes(id as typeof workspaceViews[number]) ? 'workspace' : roomViews.includes(id as typeof roomViews[number]) ? 'agent-room' : id;
 type View = typeof views[number]['id'];
