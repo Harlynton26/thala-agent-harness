@@ -86,7 +86,7 @@ export class GitService {
     const rawEntries = await this.text(root, ['ls-files', '--stage', '-z']);
     const indexed = new Map<string, string>();
     for (const entry of rawEntries.split('\0').filter(Boolean)) { const separator = entry.indexOf('\t'); if (separator < 0) throw new Error('Malformed Git index entry'); const path = entry.slice(separator + 1); indexed.set(path, (indexed.get(path) ?? '') + entry + '\0'); }
-    const files: GitFile[] = []; let blockedStaged = 0, omitted = 0;
+    const files: GitFile[] = []; const omittedVersions: {path:string;version:string;identity:string|null}[] = []; let blockedStaged = 0, omitted = 0, reviewBytes = 0, stagedBytes = 0;
     for (let cursor = 0; cursor < rows.length; cursor++) {
       this.scope.getStore()?.throwIfAborted();
       const row = rows[cursor]!; const staged = row[0] !== ' ' && row[0] !== '?'; const path = row.slice(3);
@@ -101,7 +101,10 @@ export class GitService {
         const stagedDiff = staged ? await this.text(root, ['diff', '--cached', ...flags, '--', path]) : '';
         const unstagedDiff = row[0] === '?' ? `+++ new file ${path}\n${source.text}` : row[1] === ' ' ? '' : await this.text(root, ['diff', ...flags, '--', path]);
         if (stagedDiff.includes('\0') || unstagedDiff.includes('\0') || this.history.sanitize({ stagedDiff, unstagedDiff }).redacted) throw new Error();
-        files.push({ path, index: row[0]!, worktree: row[1]!, canStage: row[1] !== ' ' && row[1] !== 'D', staged, content: source.text, version: source.version, identity: source.identity, mode: entry?.[1] ?? ((source.mode & 0o111) ? '100755' : '100644'), stagedObject, stagedDiff, unstagedDiff });
+        const file = { path, index: row[0]!, worktree: row[1]!, canStage: row[1] !== ' ' && row[1] !== 'D', staged, content: source.text, version: source.version, identity: source.identity, mode: entry?.[1] ?? ((source.mode & 0o111) ? '100755' : '100644'), stagedObject, stagedDiff, unstagedDiff };
+        const bytes=Buffer.byteLength(JSON.stringify(file));const stagedSize=Buffer.byteLength(stagedDiff);
+        if(reviewBytes+bytes>196608||stagedBytes+stagedSize>65536){omittedVersions.push({path,version:source.version,identity:source.identity});omitted++;if(staged)blockedStaged++;continue;}
+        reviewBytes+=bytes;stagedBytes+=stagedSize;files.push(file);
       } catch { omitted++; if (staged) blockedStaged++; }
     }
     // Porcelain may hide staged gitlinks when submodule traversal is disabled. Inspect the index
@@ -109,15 +112,15 @@ export class GitService {
     const stagedPaths = (await this.text(root, ['diff', '--cached', '--name-only', '-z', '--no-ext-diff', '--no-textconv', '--no-renames', '--ignore-submodules=none', '--'])).split('\0').filter(Boolean);
     blockedStaged = Math.max(blockedStaged, stagedPaths.filter(path => !files.some(file => file.path === path && file.staged)).length);
     const remotes = await this.remoteList(root, local.workspace.id, branch); const stagedDiff = files.filter(item => item.staged).map(item => item.stagedDiff).join(''); if (Buffer.byteLength(stagedDiff) > 65536) throw new Error('Staged diff limit');
-    const state: GitState = { available: true, reason: '', workspaceId: local.workspace.id, fingerprint: '', branch, head, files, remotes, stagedDiff, blockedStaged, omitted,
+    const state: GitState = { available: true, reason: omitted ? 'Bounded review: some excluded, unsupported or oversized entries are omitted. Only displayed files can be staged; every staged file must be fully reviewed before committing.' : '', workspaceId: local.workspace.id, fingerprint: '', branch, head, files, remotes, stagedDiff, blockedStaged, omitted,
       localActions: this.policy.localWorkspaces.includes(local.workspace.id), author: this.policy.author, reconciliationRequired: false };
     if (Buffer.byteLength(JSON.stringify(state)) > 524288) throw new Error('Repository review size limit');
-    state.fingerprint = digest({ state, rootIdentity, config: config ? hash(config) : null, index: index ? hash(index) : null, rawStatus: raw, entries: rawEntries });
+    state.fingerprint = digest({ state, rootIdentity, config: config ? hash(config) : null, index: index ? hash(index) : null, rawStatus: raw, entries: rawEntries, omittedVersions });
     if (this.history.sanitize(state).redacted) throw new Error('Sensitive repository state');
     state.reconciliationRequired = (await this.actions(local.workspace.id)).some(item => item.status === 'reconciliation_required'); return { root, index, state };
   }
   async inspect(): Promise<GitState> {
-    try { return await this.budget(15000, async () => (await this.capture()).state); } catch(error) { const diagnostic = error instanceof Error && ['Git inspection deadline','Git action deadline'].includes(error.message) ? 'inspection_deadline' : error instanceof Error && error.message === 'Git operation failed, exceeded bounds, or needs reconciliation' ? 'command_failed' : 'review_required'; return { ...empty('No supported Git repository, host Git unavailable, or repository requires local review. Workspace browsing and proposals remain usable.', (await this.access.status()).workspace.id), diagnostic }; }
+    try { return await this.budget(15000, async () => (await this.capture()).state); } catch(error) { const diagnostic = error instanceof Error && ['Git inspection deadline','Git action deadline'].includes(error.message) ? 'inspection_deadline' : error instanceof Error && error.message === 'Git operation failed, exceeded bounds, or needs reconciliation' ? 'command_failed' : error instanceof Error && ['Repository review size limit','Status limit exceeded','Staged diff limit'].includes(error.message) ? 'review_limit' : 'review_required'; return { ...empty('No supported Git repository, host Git unavailable, or repository requires local review. Workspace browsing and proposals remain usable.', (await this.access.status()).workspace.id), diagnostic }; }
   }
   private audit(kind: string, id: string, payload: unknown): void {
     if (this.history.sanitize(payload).redacted) throw new Error('Sensitive audit rejected'); const stored: unknown = this.history.record(kind, { runId: id }, payload);

@@ -119,3 +119,9 @@ gitTest('staged gitlinks hidden by porcelain cannot bypass full staged-content r
   const state = await f.service.inspect(); assert.equal(state.available, true); assert.match(state.stagedDiff, /one.ts/); assert.ok(state.blockedStaged > 0, 'all staged paths must have independently reviewable supported content');
   await assert.rejects(f.service.prepare('commit', { fingerprint: state.fingerprint, message: 'Must not include a hidden gitlink' })); assert.equal(f.git('rev-parse', 'HEAD'), commit);
 });
+
+gitTest('aggregate review budget omits whole files while preserving exact staging and blocking incomplete staged commits',async t=>{
+ const f=await fixture(t);for(let i=0;i<6;i++)writeFileSync(join(f.root,`large-${i}.ts`),'// '+String(i)+'x'.repeat(48000)+'\n');
+ let state=await f.service.inspect();assert.equal(state.available,true,state.diagnostic);assert.ok(state.omitted>0);assert.ok(Buffer.byteLength(JSON.stringify(state))<524288);assert.ok(state.files.some(file=>file.path==='one.ts'));const selected=state.files.find(file=>file.canStage)!;const stage=await f.service.prepare('stage',{fingerprint:state.fingerprint,paths:[selected.path]});const omitted=Array.from({length:6},(_,i)=>`large-${i}.ts`).find(path=>!state.files.some(file=>file.path===path))!;writeFileSync(join(f.root,omitted),'// changed omitted file\n');await assert.rejects(approve(f.service,stage));state=await f.service.inspect();await approve(f.service,await f.service.prepare('stage',{fingerprint:state.fingerprint,paths:[selected.path]}));assert.equal(f.git('show',':'+selected.path),selected.content.trim());
+ f.git('add','large-0.ts','large-1.ts','large-2.ts');state=await f.service.inspect();assert.equal(state.available,true);assert.ok(state.blockedStaged>0);await assert.rejects(f.service.prepare('commit',{fingerprint:state.fingerprint,message:'Must not accept an incomplete review'}));
+});

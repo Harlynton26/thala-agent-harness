@@ -1,5 +1,7 @@
 # Agent-assisted development
 
+Current readiness corrections and live Codex blockers: [functional readiness review](functional-readiness.md). The validation/outstanding-finding sections below preserve the earlier phase record; the forged-receipt completion finding is superseded by the independently observed v2 policy described in that review.
+
 Phase 4C.2 and the persistent application shell were reviewed and checkpointed locally as `99aa5ad`, after 260 core, 122 server and 55 interface tests, strict type checks and the production build passed. The owner-approved MIT notice remains `Copyright (c) 2026 Lynda Speece`. No GitHub push is authorized. The Git demo investigation and preserved log hashes are in [git-demo-investigation.md](git-demo-investigation.md).
 
 ## Architecture and authority

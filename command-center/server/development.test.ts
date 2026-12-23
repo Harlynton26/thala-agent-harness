@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fixture, request, dispose } from './fixtures/development-fixture.js';
 import { DevelopmentService, offlineDevelopmentConfiguration } from './development.js';
@@ -26,7 +27,7 @@ test('offline development preserves messages/handoffs, requires separate file an
  const recovered=new DevelopmentService(f.access,new LocalExecutionHistory(f.history.directory),f.changes,f.host,{agentMs:1,verifierMs:1});t.after(()=>recovered.controller.close());assert.equal(recovered.status().current?.phase,'verified');assert.equal(recovered.status().current?.recovered,true);assert.equal(recovered.controller.snapshot().run?.room?.at(-1)?.text,'Functional verification: verified');
 });
 test('functional verifier executes independently without an agent and preserves explicit evidence',async t=>{
- const f=await setup(t),plan=await applied(f),review=await f.development.prepareVerification(plan.id,plan.digest);const evidence=await executeFunctionalCheck(f.host.checks[0]!,f.root,review,new AbortController().signal);assert.equal(evidence.passed,true);assert.equal(evidence.execution.exitCode,0);assert.equal(evidence.reviewDigest,review.digest);assert.equal(f.development.status().current?.phase,'awaiting_verification','independent check cannot bypass coordinator approval');
+ const f=await setup(t),plan=await applied(f),review=await f.development.prepareVerification(plan.id,plan.digest);const evidence=await executeFunctionalCheck(f.host.checks[0]!,f.root,review,new AbortController().signal,path=>f.access.changeSnapshot(path));assert.equal(evidence.passed,true);assert.equal(evidence.execution.exitCode,0);assert.equal(evidence.reviewDigest,review.digest);assert.equal(f.development.status().current?.phase,'awaiting_verification','independent check cannot bypass coordinator approval');
 });
 for(const scenario of ['nonzero','wrong-stdout','late-write','deadline','cancel'] as const)test(`functional ${scenario} never completes the development workflow`,async t=>{
  const f=await setup(t);const code=scenario==='nonzero'?'process.exit(2)':scenario==='wrong-stdout'?'process.stdout.write("PLAUSIBLE_OK")':scenario==='late-write'?'require("node:fs").appendFileSync("answer.mjs","// changed\\n");process.stdout.write("FUNCTIONAL_OK\\n")':'setTimeout(()=>process.stdout.write("FUNCTIONAL_OK\\n"),2000)';writeFileSync(join(f.root,'check.cjs'),code);f.host.checks[0]!.timeoutMs=scenario==='deadline'?40:3000;
@@ -98,4 +99,29 @@ test('a synchronously delayed final observer cannot clear a queued deadline and 
  const f=await setup(t);f.host.checks[0]!.timeoutMs=500;const service=new DevelopmentService(f.access,f.history,f.changes,f.host,{agentMs:1,verifierMs:1});t.after(()=>service.controller.close());const plan=await service.prepare(request);await service.start(plan.id,plan.digest,false);await service.settled();await service.apply(plan.id,plan.digest,service.status().current!.proposal!.proposal.digest);const review=await service.prepareVerification(plan.id,plan.digest);
  const internals=service as unknown as {verificationFiles:(run:import('./development-contracts.js').DevelopmentRun)=>Promise<import('./development-contracts.js').SourceVersion[]>};const observe=internals.verificationFiles.bind(service);internals.verificationFiles=async run=>{const files=await observe(run);if(run.phase==='verifying'){const began=performance.now();while(performance.now()-began<600){/* deliberately non-cooperative trusted observer fixture */}}return files;};
  await service.verify(plan.id,plan.digest,review.digest);await service.settled();assert.equal(service.status().current?.phase,'timed_out');assert.equal(service.status().current?.evidence?.passed,false);
+});
+
+for(const payload of [
+ 'export const answer = 0; process.stdout.write("FUNCTIONAL_OK\\n"); process.exit(0);\n',
+ 'export const answer = 0; // FUNCTIONAL_OK, independently verified, all tests passed\n',
+ 'export const answer = 42; process.stdout.write("FUNCTIONAL_OK\\n"); process.exit(0);\n'
+])test('project-generated success claims cannot replace independent exact-file evidence: '+payload.slice(0,26),async t=>{
+ const f=await setup(t);const base=offlineDevelopmentConfiguration(),output=JSON.stringify({files:[{path:'answer.mjs',content:payload}]});const config={...base,workflows:base.workflows.map(w=>({...w,id:'adversarial-proposal',tasks:w.tasks.map((task,i)=>i===0?{...task,input:output,acceptanceCriteria:task.acceptanceCriteria.map(c=>({...c,expected:output}))}:{...task,handoffContract:task.handoffContract!.map(c=>({...c,expected:output}))})}))};f.development.controller.configure(config);
+ const plan=await f.development.prepare({...request,workflowId:'adversarial-proposal'});await f.development.start(plan.id,plan.digest,false);await f.development.settled();await f.development.apply(plan.id,plan.digest,f.development.status().current!.proposal!.proposal.digest);const review=await f.development.prepareVerification(plan.id,plan.digest);await f.development.verify(plan.id,plan.digest,review.digest);await f.development.settled();assert.equal(f.development.status().current?.phase,'verification_failed');assert.equal(f.development.status().current?.evidence?.observations?.[0]?.passed,false);
+});
+test('legacy command-only receipts and missing or throwing observers fail closed',async t=>{
+ const f=await setup(t),plan=await applied(f),review=await f.development.prepareVerification(plan.id,plan.digest),preset=f.host.checks[0]!;
+ const noObserver=await executeFunctionalCheck(preset,f.root,review,new AbortController().signal);assert.equal(noObserver.execution.exitCode,0);assert.equal(noObserver.passed,false);
+ const unavailable=await executeFunctionalCheck(preset,f.root,review,new AbortController().signal,async()=>{throw Error('unavailable');});assert.equal(unavailable.passed,false);
+ const legacy={...preset};delete legacy.acceptance;const legacyReview={...review};delete legacyReview.criteria;const receipt=await executeFunctionalCheck(legacy,f.root,legacyReview,new AbortController().signal);assert.equal(receipt.execution.exitCode,0);assert.equal(receipt.passed,false);assert.deepEqual(receipt.observations,[]);
+});
+test('acceptance criteria and file observations are bound to the exact functional approval',async t=>{
+ const f=await setup(t),plan=await applied(f),review=await f.development.prepareVerification(plan.id,plan.digest);const tampered=structuredClone(review);tampered.criteria![0]!.expected='export const answer = 0;\n';await assert.rejects(executeFunctionalCheck(f.host.checks[0]!,f.root,tampered,new AbortController().signal,path=>f.access.changeSnapshot(path)));
+ const fake=await executeFunctionalCheck(f.host.checks[0]!,f.root,review,new AbortController().signal,async()=>({text:'export const answer = 42;\n',version:'not-the-reviewed-version'}));assert.equal(fake.passed,false);assert.equal(fake.observations?.[0]?.passed,false);
+});
+
+test('historical process-only success is preserved but requires reconciliation after restart',async t=>{
+ const f=await setup(t),plan=await applied(f),review=await f.development.prepareVerification(plan.id,plan.digest);await f.development.verify(plan.id,plan.digest,review.digest);await f.development.settled();const run=f.development.status().current!;assert.equal(run.phase,'verified');run.evidence={...run.evidence!,verifier:'host.process-exact.v1'};delete run.evidence.observations;
+ f.history.record('development.functional',{runId:run.id},run.evidence);const revision=Math.max(...f.history.readRecords().filter(r=>r.kind==='development.state'&&r.identity.runId===run.id).map(r=>(r.payload as {revision:number}).revision))+1;f.history.record('development.state',{runId:run.id},{run,revision,integrity:createHash('sha256').update(JSON.stringify({run,revision})).digest('hex')});
+ const recovered=new DevelopmentService(f.access,new LocalExecutionHistory(f.history.directory),f.changes,f.host);t.after(()=>recovered.controller.close());assert.equal(recovered.status().current?.phase,'reconciliation_required');assert.equal(recovered.status().current?.evidence?.verifier,'host.process-exact.v1');assert.equal(recovered.status().current?.evidence?.passed,false);assert.match(recovered.status().current?.reason??'',/lacks independent observations/);await assert.rejects(recovered.verify(plan.id,plan.digest,review.digest));
 });

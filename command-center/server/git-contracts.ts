@@ -5,7 +5,7 @@ export interface GitFile {
 }
 export interface GitRemote { name: string; fetch: string; push: string; permitted: boolean }
 export interface GitState {
-  diagnostic?: 'inspection_deadline' | 'command_failed' | 'review_required';
+  diagnostic?: 'inspection_deadline' | 'command_failed' | 'review_required' | 'review_limit';
   available: boolean; reason: string; workspaceId: string | null; fingerprint: string;
   branch: string | null; head: string | null; files: GitFile[]; remotes: GitRemote[];
   stagedDiff: string; blockedStaged: number; omitted: number; localActions: boolean;
