@@ -8,6 +8,7 @@ import { GitView, useGitController } from './Git.js';
 import { Development, useDevelopment } from './Development.js';
 import {useAppearance,type Appearance} from './appearance.js';
 import {useRoomLayout,RoomLayout} from './RoomLayout.js';
+import { RoomMessage } from './RoomMessage.js';
 import { Identity } from './Identity.js';
 import { useNavigation, views, primaryViews, workspaceViews, roomViews, routePath, primaryFor } from './navigation.js';
 const defaultClient = createClient();
@@ -84,7 +85,7 @@ export function App({ client = defaultClient }: { client?: CenterClient }) {
         <section className="panel room" aria-label="Conversation"><div className="section-heading"><h2>Recorded messages</h2><label className="filter">Show<select aria-label="Conversation filter" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">Messages and verification</option><option value="messages">Messages and handoffs</option><option value="verification">Verification</option></select></label></div>
           {run?.recovered && <p className="notice">Recovered from durable local history. No execution was resumed.</p>}
 
-          <div role="log" aria-label="Agent Room entries" aria-live="off" tabIndex={0}><ol className="entries">{entries.map(entry => <li key={entry.sequence} data-sequence={entry.sequence} className={`entry ${entry.kind}`}><div className="entry-heading"><span className="sequence">{String(entry.sequence).padStart(2, '0')}</span><strong>{entryLabel(entry)}</strong><span>{entry.agentId ?? entry.taskId ?? 'engine'}</span><time dateTime={entry.timestamp}>{entry.timestamp.slice(11, 19)}</time>{entry.redacted && <span className="badge">Redacted</span>}</div><pre>{entry.text}</pre>{entry.detail !== undefined && <details><summary>Recorded details</summary><pre>{JSON.stringify(entry.detail, null, 2)}</pre></details>}</li>)}</ol>{!entries.length && <p className="empty">{run?.room?.length ? 'No entries match this filter.' : 'No exchanged messages yet. Run a workflow to begin.'}</p>}</div>
+          <div role="log" aria-label="Agent Room entries" aria-live="off" tabIndex={0}><ol className="entries">{entries.map(entry => <li key={entry.sequence} data-sequence={entry.sequence} className={`entry ${entry.kind}`}><div className="entry-heading"><span className="sequence">{String(entry.sequence).padStart(2, '0')}</span><strong>{entryLabel(entry)}</strong><span>{entry.agentId ?? entry.taskId ?? 'engine'}</span><time dateTime={entry.timestamp}>{entry.timestamp.slice(11, 19)}</time>{entry.redacted && <span className="badge">Redacted</span>}</div><RoomMessage entry={entry}/>{entry.detail !== undefined && <details><summary>Recorded details</summary><pre>{JSON.stringify(entry.detail, null, 2)}</pre></details>}</li>)}</ol>{!entries.length && <p className="empty">{run?.room?.length ? 'No entries match this filter.' : 'No exchanged messages yet. Run a workflow to begin.'}</p>}</div>
 
         </section>
       </RoomLayout>}

@@ -10,11 +10,11 @@ export interface FunctionalCriterion { id: string; path: string; expected: strin
 export interface FunctionalObservation { id: string; path: string; referenceId: string; expectedHash: string; actualHash: string | null; passed: boolean; reason: string; observer: 'host.file-equals.v1' }
 export interface FunctionalPreset { id: string; name: string; executable: string; args: string[]; timeoutMs: number; expectedStdout: string; reviewPaths: string[]; acceptance?: FunctionalCriterion[] }
 export interface DevelopmentHost { connections: DevelopmentConnection[]; checks: FunctionalPreset[] }
-export interface DevelopmentRequest { workflowId: string; proposalTaskId: string; reviewTaskId: string; sourcePaths: string[]; checkId: string; limits: DevelopmentLimits }
+export interface DevelopmentRequest { workflowId: string; proposalTaskId: string; reviewTaskId: string; sourcePaths: string[]; checkId: string; purpose?: 'proposal-only'; limits: DevelopmentLimits }
 export interface SourceVersion { path: string; version: string; bytes: number }
 export interface FunctionalReview { digest: string; workingDirectory: string; command: { executable: string; args: string[]; timeoutMs: number }; files: SourceVersion[]; expectedStdout: string; criteria?: FunctionalCriterion[] }
 export interface FunctionalEvidence { passed: boolean; reason: string; durationMs: number; execution: ProcessExecution; files: SourceVersion[]; reviewDigest: string; verifier: 'host.process-exact.v1' | 'host.observed.v2'; observations?: FunctionalObservation[] }
-export type DevelopmentPhase = 'prepared' | 'executing' | 'awaiting_changes' | 'applying' | 'awaiting_verification' | 'verifying' | 'verified' | 'execution_failed' | 'verification_failed' | 'cancelled' | 'timed_out' | 'reconciliation_required';
+export type DevelopmentPhase = 'proposal_applied' | 'prepared' | 'executing' | 'awaiting_changes' | 'applying' | 'awaiting_verification' | 'verifying' | 'verified' | 'execution_failed' | 'verification_failed' | 'cancelled' | 'timed_out' | 'reconciliation_required';
 export interface DevelopmentRun {
   id: string; digest: string; createdAt: string; workspaceId: string; workspacePath: string; workspaceIdentity: string;
   request: DevelopmentRequest; configuration: HarnessConfiguration; sources: SourceVersion[]; verifierSources: SourceVersion[]; mode: 'offline' | 'live';

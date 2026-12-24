@@ -10,7 +10,7 @@ import { executeFunctionalCheck } from './functional-check.js';
 import { fields, integer, validateDevelopmentHost } from './development-host.js';
 import type { DevelopmentHost, DevelopmentRun, DevelopmentRequest, DevelopmentStatus, SourceVersion, FunctionalReview, DevelopmentConnection } from './development-contracts.js';
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const terminal = ['verified','execution_failed','verification_failed','cancelled','timed_out','reconciliation_required'];
+const terminal = ['proposal_applied','verified','execution_failed','verification_failed','cancelled','timed_out','reconciliation_required'];
 export const offlineDevelopmentOutput = JSON.stringify({ files: [{ path: 'answer.mjs', content: 'export const answer = 42;\n' }] });
 export function offlineDevelopmentConfiguration(): HarnessConfiguration {
   const agents = defaultConfiguration().agents.slice(0,2); const exact = (expected: string, referenceId: string) => [{ id: 'reference', description: 'Match the independently fixed offline reference.', verifierId: 'text.equals', expected, referenceId }];
@@ -68,9 +68,11 @@ export class DevelopmentService {
   async prepare(input: DevelopmentRequest): Promise<DevelopmentRun> {
     if (this.busy || this.active || this.verification || [...this.runs.values()].some(run=>['executing','awaiting_changes','applying','awaiting_verification','verifying'].includes(run.phase)) || this.controller.snapshot().run?.status === 'running') throw new Error('An operation is active'); this.busy = true;
     try {
-      fields(input, ['workflowId','proposalTaskId','reviewTaskId','sourcePaths','checkId','limits']); fields(input.limits, ['maxRequests','maxOutputTokens','runTimeoutMs','taskTimeoutMs']);
+      fields(input, ['workflowId','proposalTaskId','reviewTaskId','sourcePaths','checkId','limits','purpose']); fields(input.limits, ['maxRequests','maxOutputTokens','runTimeoutMs','taskTimeoutMs']);
       integer(input.limits.maxRequests,1,16); integer(input.limits.maxOutputTokens,1,16384); integer(input.limits.runTimeoutMs,1,300000); integer(input.limits.taskTimeoutMs,1,60000);
-      if (!this.host.checks.some(item => item.id === input.checkId)) throw new Error('A host-approved functional check is required');
+      if (input.purpose !== undefined && input.purpose !== 'proposal-only') throw new Error('Unsupported development purpose');
+      if (input.purpose === 'proposal-only' && input.checkId !== '') throw new Error('Proposal-only scope cannot authorize project execution');
+      if (input.purpose !== 'proposal-only' && !this.host.checks.some(item => item.id === input.checkId)) throw new Error('A host-approved functional check is required');
       const configuration = input.workflowId === 'offline-development' ? offlineDevelopmentConfiguration() : this.controller.configurationSnapshot();
       const workflow = configuration.workflows.find(item => item.id === input.workflowId); if (!workflow) throw new Error('Unknown workflow');
       const proposal = workflow.tasks.findIndex(task => task.id === input.proposalTaskId), review = workflow.tasks.findIndex(task => task.id === input.reviewTaskId);
@@ -78,7 +80,7 @@ export class DevelopmentService {
       const connections = workflow.tasks.map(task => configuration.agents.find(agent => agent.id === task.agentId)!).map(agent => ({ id: agent.connectionId, provider: agent.provider, model: agent.model }));
       for (const connection of connections) { if (connection.id === 'offline-echo' && connection.provider === 'offline') continue; const host = this.host.connections.find(item => item.id === connection.id && item.provider === connection.provider && item.models.includes(connection.model)); if (!host || input.limits.maxOutputTokens > host.maxOutputTokens) throw new Error('Model, connection or output limit is not host-approved'); }
       if(!Array.isArray(input.sourcePaths)||input.sourcePaths.length>8)throw new Error('At most eight approved sources');
-      const root = await this.root(); const sources = (await this.versions(input.sourcePaths)).versions; const verifierSources=(await this.versions(this.host.checks.find(item=>item.id===input.checkId)!.reviewPaths,131072)).versions; const after = await this.root(); if(JSON.stringify(root)!==JSON.stringify(after)) throw new Error('Workspace changed during review');
+      const root = await this.root(); const sources = (await this.versions(input.sourcePaths)).versions; const verifierSources=input.purpose === 'proposal-only' ? [] : (await this.versions(this.host.checks.find(item=>item.id===input.checkId)!.reviewPaths,131072)).versions; const after = await this.root(); if(JSON.stringify(root)!==JSON.stringify(after)) throw new Error('Workspace changed during review');
       const run: DevelopmentRun = { id: randomUUID(), digest:'', createdAt:new Date().toISOString(), workspaceId:root.id, workspacePath:root.path, workspaceIdentity:root.identity, request:structuredClone(input), configuration, sources, verifierSources, connections, mode:connections.some(item => item.id !== 'offline-echo' && this.host.connections.find(host=>host.id===item.id)?.mode !== 'offline') ? 'live' : 'offline', phase:'prepared', requestsUsed:0 };
       run.digest = digest(this.scope(run)); this.save(run); return structuredClone(run);
     } finally { this.busy = false; }
@@ -124,7 +126,7 @@ export class DevelopmentService {
   }
   async apply(id:string,approvedDigest:string,proposalDigest:string):Promise<void> {
     const run=this.require(id,approvedDigest); if(this.busy||this.active||this.verification||run.phase!=='awaiting_changes'||run.proposal?.proposal.digest!==proposalDigest) throw new Error('Exact pending proposal approval required');this.busy=true;
-    try{await this.root(run);run.phase='applying';this.save(run); const proposal=run.proposal.proposal;run.proposal=await this.changes.approveAndApply(proposal.id,proposal.digest,proposal.files.map(file=>file.path));run.phase='awaiting_verification';this.save(run);this.room(run,'Human-approved changes applied. Exact bytes verified; functional correctness remains unverified.',run.proposal.evidence,'human');}
+    try{await this.root(run);run.phase='applying';this.save(run); const proposal=run.proposal.proposal;run.proposal=await this.changes.approveAndApply(proposal.id,proposal.digest,proposal.files.map(file=>file.path));run.phase=run.request.purpose==='proposal-only'?'proposal_applied':'awaiting_verification';this.save(run);this.room(run,'Human-approved changes applied. Exact bytes verified; functional correctness remains unverified.',run.proposal.evidence,'human');}
     catch(error){run.phase='reconciliation_required';run.reason='Change application did not settle; inspect proposal history and files.';this.save(run);throw error;}finally{this.busy=false;}
   }
   private async verificationFiles(run:DevelopmentRun):Promise<SourceVersion[]> {
@@ -134,7 +136,7 @@ export class DevelopmentService {
     for(const file of files){const expected=proposal.proposal.files.find(item=>item.path===file.path)?.contentHash??run.sources.find(item=>item.path===file.path)?.version??run.verifierSources.find(item=>item.path===file.path)?.version;if(expected!==undefined&&file.version!==expected)throw new Error('Applied or approved source changed');}return files;
   }
   async prepareVerification(id:string,approvedDigest:string):Promise<FunctionalReview>{
-    const run=this.require(id,approvedDigest);if(this.busy||this.active||this.verification||!['awaiting_changes','awaiting_verification'].includes(run.phase))throw new Error('Functional review unavailable');this.busy=true;
+    const run=this.require(id,approvedDigest);if(run.request.purpose==='proposal-only')throw new Error('Proposal-only scope grants no project-code execution; prepare a separately reviewed execution scope');if(this.busy||this.active||this.verification||!['awaiting_changes','awaiting_verification'].includes(run.phase))throw new Error('Functional review unavailable');this.busy=true;
     try{const files=await this.verificationFiles(run);const preset=this.host.checks.find(item=>item.id===run.request.checkId);if(!preset)throw new Error('Host check unavailable');const body={runId:run.id,workspaceIdentity:run.workspaceIdentity,proposalDigest:run.proposal!.proposal.digest,workingDirectory:run.workspacePath,command:{executable:preset.executable,args:preset.args,timeoutMs:preset.timeoutMs},files,expectedStdout:preset.expectedStdout,criteria:preset.acceptance??[]};run.review={digest:digest(body),workingDirectory:run.workspacePath,command:body.command,files,expectedStdout:preset.expectedStdout,criteria:preset.acceptance??[]};run.phase='awaiting_verification';this.save(run);return structuredClone(run.review);}finally{this.busy=false;}
   }
   async verify(id:string,approvedDigest:string,reviewDigest:string):Promise<void>{

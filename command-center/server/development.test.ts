@@ -130,3 +130,39 @@ test('host-owned offline fixture connections retain explicit scoped execution an
  const f=await setup(t);let calls=0;const host:DevelopmentHost={...f.host,connections:[{id:'large-offline',provider:'offline-fixture',mode:'offline',models:['fixture'],maxOutputTokens:2048,create:()=>({generate:async input=>{calls++;return{text:input.input};}})}]};const service=new DevelopmentService(f.access,f.history,f.changes,host,{agentMs:1,verifierMs:1});t.after(()=>service.controller.close());const base=offlineDevelopmentConfiguration();service.controller.configure({...base,agents:base.agents.map(agent=>({...agent,connectionId:'large-offline',provider:'offline-fixture'})),workflows:base.workflows.map(w=>({...w,id:'configured-offline'}))});service.controller.start('configured-offline');await service.controller.settled();assert.equal(calls,0);const plan=await service.prepare({...request,workflowId:'configured-offline'});assert.equal(plan.mode,'offline');assert.equal(service.controller.snapshot().connections?.find(c=>c.id==='large-offline')?.mode,'offline');await service.start(plan.id,plan.digest,false);await service.settled();assert.equal(calls,2);assert.equal(service.status().current?.phase,'awaiting_changes');assert.equal(service.status().current?.requestsUsed,2);assert.equal(service.controller.snapshot().run?.mode,'offline');
  assert.throws(()=>validateDevelopmentHost({...host,connections:[{...host.connections[0]!,provider:'openai-api'}]}));
 });
+
+test('proposal-only scope needs no installed project check and cannot authorize functional execution',async t=>{
+ const f=await setup(t,{host:{connections:[],checks:[]}});
+ const plan=await f.development.prepare({...request,checkId:'',purpose:'proposal-only'});
+ assert.deepEqual(plan.verifierSources,[]);
+ await f.development.start(plan.id,plan.digest,false);await f.development.settled();
+ assert.equal(f.development.status().current?.phase,'awaiting_changes');
+ assert.match(readFileSync(join(f.root,'answer.mjs'),'utf8'),/41/);
+ await f.development.apply(plan.id,plan.digest,f.development.status().current!.proposal!.proposal.digest);
+ assert.equal(f.development.status().current?.phase,'proposal_applied');
+ await assert.rejects(f.development.prepareVerification(plan.id,plan.digest),/Proposal-only/);
+ const restored=new DevelopmentService(f.access,new LocalExecutionHistory(f.history.directory),f.changes,{connections:[],checks:[]},{agentMs:1,verifierMs:1});t.after(()=>restored.controller.close());assert.equal(restored.status().current?.phase,'proposal_applied');assert.equal(restored.status().current?.evidence,undefined);
+ assert.equal(f.development.status().current?.evidence,undefined);
+});
+test('proposal-only purpose cannot smuggle a project check or unsupported purpose',async t=>{
+ const f=await setup(t);
+ await assert.rejects(f.development.prepare({...request,purpose:'proposal-only'}),/cannot authorize/);
+ await assert.rejects(f.development.prepare({...request,purpose:'execute' as 'proposal-only'}),/Unsupported/);
+});
+
+test('text-only API proposal pipeline is independently authorized without a project executable',async t=>{
+ const f=await setup(t);const {OpenAIAdapter}=await import('../../dist/src/index.js');let sends=0;
+ const host:DevelopmentHost={checks:[],connections:[{id:'api-proposals',provider:'openai-api',models:['fixture-model'],maxOutputTokens:1024,create:()=>new OpenAIAdapter({generation:{maxOutputTokens:1024},transport:{mode:'offline',async send(request){
+ sends++;const body=JSON.parse(request.body);assert.deepEqual(body.tools,[]);assert.equal(body.tool_choice,'none');assert.equal(body.max_output_tokens,1024);
+ const input=JSON.parse(body.input[0].content[0].text).input;
+ const bytes=new TextEncoder().encode(JSON.stringify({object:'response',status:'completed',output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:input}]}]}));
+ return {status:200,headers:{'content-type':'application/json'},body:(async function*(){yield bytes;})(),cancel(){}};
+ }}})}]};
+ const service=new DevelopmentService(f.access,f.history,f.changes,host,{agentMs:1,verifierMs:1});t.after(()=>service.close());t.after(()=>service.controller.close());
+ const base=offlineDevelopmentConfiguration();service.controller.configure({...base,agents:base.agents.map(agent=>({...agent,provider:'openai-api',connectionId:'api-proposals',model:'fixture-model'})),workflows:base.workflows.map(workflow=>({...workflow,id:'api-proposal-workflow'}))});
+ const plan=await service.prepare({...request,workflowId:'api-proposal-workflow',purpose:'proposal-only',checkId:''});
+ await assert.rejects(service.start(plan.id,plan.digest,false));assert.equal(sends,0);
+ await service.start(plan.id,plan.digest,true);await service.settled();assert.equal(sends,2);assert.equal(service.status().current?.phase,'awaiting_changes');assert.equal(service.status().current?.evidence,undefined);
+ await service.apply(plan.id,plan.digest,service.status().current!.proposal!.proposal.digest);
+ await assert.rejects(service.prepareVerification(plan.id,plan.digest),/Proposal-only/);assert.equal(sends,2);
+});
