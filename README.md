@@ -213,3 +213,7 @@ Agent-assisted development, scoped authorization, independent checks, and offlin
 Functional process checks do not isolate hostile project code or prove arbitrary semantic correctness. The development benchmark deliberately retains a forged-receipt false acceptance; review the workflow guide before enabling live use.
 
 Current interface: [permanent design system](docs/DESIGN-SYSTEM.md), with four text-only primary destinations and Sea Glass (default)/Obsidian appearance preferences. The [previous design review](docs/interface-design.md) is preserved as historical validation.
+
+Agent Registry: [versioned definitions, import/export and activation](docs/agent-definitions.md), with [first-use review and remaining usability gaps](docs/agent-registry-first-use-review.md).
+
+Current registry controls and workflow ownership: [Registry organization](docs/registry-redesign.md). Optional Gemini and local Ollama proposal adapters, supported capabilities and host setup: [Provider connections](docs/provider-connections.md).

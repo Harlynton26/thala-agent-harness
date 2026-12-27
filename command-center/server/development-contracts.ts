@@ -2,7 +2,7 @@ import type { HarnessConfiguration, ModelAdapter, AgentDefinition, ProcessExecut
 import type { ChangeView } from './change-contracts.js';
 export interface DevelopmentLimits { maxRequests: number; maxOutputTokens: number; runTimeoutMs: number; taskTimeoutMs: number }
 /** Host code only: never construct this factory from browser-supplied commands. */
-export interface DevelopmentConnection {
+export interface DevelopmentConnection { readonly readiness?: 'configured'|'credentials_missing';
   id: string; provider: string; mode?: 'offline' | 'live'; models: string[]; maxOutputTokens: number;
   create(definition: AgentDefinition, limits: DevelopmentLimits): ModelAdapter;
 }

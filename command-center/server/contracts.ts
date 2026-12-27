@@ -6,7 +6,7 @@ export interface Workflow { id: WorkflowId; name: string; description: string; t
 export interface AgentInfo { id: string; name: string; role: string; glyph: string; provider?: string; connectionId?: string; model?: string; mode?: 'offline' | 'live'; instructions?: string; capabilities?: readonly ConnectionCapability[] }
 export interface RoomEntry { sequence: number; timestamp: string; kind: 'message' | 'event' | 'handoff' | 'verification' | 'human'; role: 'human' | 'agent' | 'engine'; text: string; taskId?: string; agentId?: string; redacted: boolean; detail?: unknown }
 export interface HumanBoundary { id: string; taskId: string }
-export interface ConnectionInfo { id: string; provider: string; mode: 'offline' | 'live'; enabled: boolean; permissions: 'read-only'; capabilities: readonly ConnectionCapability[] }
+export interface ConnectionInfo { readiness?: 'configured'|'credentials_missing'|'unconfigured'|'unsupported'; models?: readonly string[]; id: string; provider: string; mode: 'offline' | 'live'; enabled: boolean; permissions: 'read-only'; capabilities: readonly ConnectionCapability[] }
 export interface RunView {
   workflowId: WorkflowId;
   status: 'running' | ExecutionResult['status'] | 'error';

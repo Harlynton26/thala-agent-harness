@@ -14,3 +14,6 @@ export * from './codex-cli.js';
 export * from './http-transport.js';
 export * from './http-model-adapter.js';
 export * from './openai-api.js';
+export * from './openrouter-api.js';
+export * from './gemini-api.js';
+export * from './ollama-api.js';

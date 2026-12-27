@@ -109,6 +109,12 @@ export async function startCommandServer(options: { port?: number; staticRoot?: 
           send(controller.snapshot());
           return;
         }
+        if(req.method==='POST'&&['/api/definitions/list','/api/definitions/preview','/api/definitions/save','/api/definitions/activate','/api/definitions/export'].includes(path)){
+          if(req.headers.origin!==origin)throw new RequestError(403,'Same-origin request required');const body=await jsonBody(req,131072);
+          const suffix=path.split('/').at(-1);const keys=suffix==='list'?'':suffix==='export'?'id,version':suffix==='preview'?'mode,text':suffix==='save'?'digest,text':'digest,reviewed,text';
+          if(Object.keys(body).sort().join(',')!==keys)throw new RequestError(400,'Unsupported definition fields');
+          try{const library=controller.definitions;if(suffix==='list')reply(res,200,library.list());else if(suffix==='export'){if(typeof body.id!=='string'||typeof body.version!=='string')throw Error();reply(res,200,library.export(body.id,body.version));}else{if(typeof body.text!=='string')throw Error();if(suffix==='preview'){if(body.mode!=='store'&&body.mode!=='activate')throw Error();reply(res,200,library.preview(body.text,body.mode));}else if(suffix==='save'){if(typeof body.digest!=='string')throw Error();reply(res,200,library.save(body.text,body.digest));}else{if(typeof body.digest!=='string'||body.reviewed!==true)throw Error();library.activate(body.text,body.digest,true);reply(res,200,library.list());}}}catch{throw new RequestError(400,'Definition rejected. Check schema, credentials, version conflicts, connection compatibility or stale preview.');}return;
+        }
         if (req.method === 'POST' && ['/api/development/status','/api/development/prepare','/api/development/start','/api/development/apply','/api/development/review','/api/development/verify','/api/development/cancel','/api/development/select'].includes(path)) {
           if (req.headers.origin !== origin) throw new RequestError(403, 'Same-origin request required');
           if (!options.development) throw new RequestError(503, 'Development service unavailable');

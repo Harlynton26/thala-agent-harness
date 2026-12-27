@@ -74,6 +74,8 @@ export interface TokenUsage {
 
 export interface HttpExecution {
   readonly kind: 'http';
+  /** Provider-reported cost, when available; not an independent billing audit. */
+  readonly costUsd?: number;
   readonly status: 'succeeded' | 'not_authorized' | 'missing_credentials' | 'unauthorized' | 'forbidden' | 'rate_limited' | 'http_error' | 'network_error' | 'malformed_response' | 'unexpected_response' | 'incomplete' | 'refused' | 'response_limit' | 'request_limit' | 'cancelled' | 'timed_out';
   readonly httpStatus: number | null;
   readonly durationMs: number;

@@ -1,6 +1,6 @@
 import { isAbsolute, join } from 'node:path';
 import { lstat, open, realpath } from 'node:fs/promises';
-import { OpenAIAdapter } from '../../dist/src/index.js';
+import { OpenAIAdapter, OpenRouterAdapter, GeminiAdapter, OllamaAdapter, OLLAMA_ORIGIN, OPENROUTER_FREE_MODEL, validateOpenRouterFreeQuote } from '../../dist/src/index.js';
 import { strictJson } from '../../dist/src/deterministic.js';
 import type { DevelopmentHost, DevelopmentConnection, FunctionalPreset } from './development-contracts.js';
 const id = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(value);
@@ -29,13 +29,30 @@ export async function loadDevelopmentHost(repository: string): Promise<Developme
   catch (error) { if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return { connections: [], checks: [] }; throw error; }
   fields(data, ['connections','checks']); if (!Array.isArray(data.connections) || !Array.isArray(data.checks)) throw new Error('Invalid host policy');
   const connections: DevelopmentConnection[] = data.connections.map(raw => {
-    fields(raw, ['id','provider','models','maxOutputTokens','executable','prefixArgs','workingDirectory','apiKeyEnvironmentVariable']);
-    if (!id(raw.id) || !['codex-cli','openai-api'].includes(String(raw.provider)) || !Array.isArray(raw.models)) throw new Error('Unsupported installed adapter');
+    fields(raw, ['id','provider','models','maxOutputTokens','executable','prefixArgs','workingDirectory','apiKeyEnvironmentVariable','freeQuote','approvedOrigin','localModelsReviewed']);
+    if (!id(raw.id) || !['codex-cli','openai-api','openrouter-api','gemini-api','ollama-api'].includes(String(raw.provider)) || !Array.isArray(raw.models)) throw new Error('Unsupported installed adapter');
     const provider = raw.provider as string, models = raw.models as string[], maxOutputTokens = raw.maxOutputTokens as number;
     if (provider === 'codex-cli') throw new Error('Codex read-only cannot enforce the separate project-code execution boundary; live development is disabled for this adapter');
     if (raw.executable !== undefined || raw.prefixArgs !== undefined || raw.workingDirectory !== undefined || raw.apiKeyEnvironmentVariable !== undefined && (typeof raw.apiKeyEnvironmentVariable !== 'string' || !/^[A-Z_][A-Z0-9_]*$/.test(raw.apiKeyEnvironmentVariable))) throw new Error('Invalid API host fields');
+    if(provider==='ollama-api') {
+      if(raw.approvedOrigin!==OLLAMA_ORIGIN||raw.localModelsReviewed!==true||raw.apiKeyEnvironmentVariable!==undefined||raw.freeQuote!==undefined)throw new Error('Explicit fixed local origin and reviewed local-only models required');
+      new OllamaAdapter({approvedOrigin:OLLAMA_ORIGIN,approvedModels:[models[0]!],localModelsReviewed:true,generation:{maxOutputTokens}});
+      if(models.some(m=>typeof m!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(m)||/:cloud$/i.test(m)))throw new Error('Unsupported local model');
+      return {id:raw.id,provider,models,maxOutputTokens,readiness:'configured',create:(definition,limits)=>new OllamaAdapter({approvedOrigin:OLLAMA_ORIGIN,approvedModels:[definition.model],localModelsReviewed:true,allowLiveRequests:true,generation:{maxOutputTokens:limits.maxOutputTokens},timeoutMs:limits.taskTimeoutMs,maxRequestBytes:65536,maxResponseBytes:65536})};
+    }
+    if(raw.approvedOrigin!==undefined||raw.localModelsReviewed!==undefined)throw new Error('Local permissions cannot apply to a remote API');
+    if(provider==='gemini-api') {
+      if(raw.apiKeyEnvironmentVariable!==undefined||raw.freeQuote!==undefined||models.some(m=>typeof m!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(m)))throw new Error('Gemini uses a separate fixed GEMINI_API_KEY and explicit model IDs');
+      return {id:raw.id,provider,models,maxOutputTokens,readiness:process.env.GEMINI_API_KEY?.trim()?'configured':'credentials_missing',create:(definition,limits)=>new GeminiAdapter({model:definition.model,allowLiveRequests:true,generation:{maxOutputTokens:limits.maxOutputTokens},timeoutMs:limits.taskTimeoutMs,maxRequestBytes:65536,maxResponseBytes:65536})};
+    }
+    if (provider === 'openrouter-api') {
+      if (raw.apiKeyEnvironmentVariable !== undefined || models.length !== 1 || models[0] !== OPENROUTER_FREE_MODEL) throw new Error('OpenRouter requires its separate fixed credential and free model');
+      const freeQuote = validateOpenRouterFreeQuote(raw.freeQuote);
+      return { id: raw.id, provider, models, maxOutputTokens, readiness:process.env.OPENROUTER_API_KEY?.trim()?'configured':'credentials_missing', create: (_definition, limits) => new OpenRouterAdapter({freeQuote,allowLiveRequests:true,generation:{maxOutputTokens:limits.maxOutputTokens},timeoutMs:limits.taskTimeoutMs,maxRequestBytes:65536,maxResponseBytes:65536}) };
+    }
+    if(raw.freeQuote !== undefined) throw new Error('Free pricing evidence is only supported for OpenRouter');
     const variable = raw.apiKeyEnvironmentVariable as string | undefined;
-    return { id: raw.id, provider, models, maxOutputTokens, create: (_definition, limits) => new OpenAIAdapter({ allowLiveRequests: true, ...(variable ? { apiKeyEnvironmentVariable: variable } : {}), generation: { maxOutputTokens: limits.maxOutputTokens }, timeoutMs: limits.taskTimeoutMs, maxRequestBytes: 65536, maxResponseBytes: 65536 }) };
+    return { id: raw.id, provider, models, maxOutputTokens, readiness:process.env[variable??'OPENAI_API_KEY']?.trim()?'configured':'credentials_missing', create: (_definition, limits) => new OpenAIAdapter({ allowLiveRequests: true, ...(variable ? { apiKeyEnvironmentVariable: variable } : {}), generation: { maxOutputTokens: limits.maxOutputTokens }, timeoutMs: limits.taskTimeoutMs, maxRequestBytes: 65536, maxResponseBytes: 65536 }) };
   });
   return validateDevelopmentHost({ connections, checks: data.checks as FunctionalPreset[] });
 }

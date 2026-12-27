@@ -24,8 +24,8 @@ export function checkedAgentResult(value: unknown): { text: string; execution?: 
     const meta = data(record.execution);
     if (meta.status !== 'succeeded' || !duration(meta.durationMs)) throw new Error('Invalid execution metadata');
     if (meta.kind === 'http') {
-      allowed(meta, ['kind', 'status', 'httpStatus', 'durationMs', 'requestBytes', 'responseBytes', 'retryAfterMs']);
-      if (!integer(meta.httpStatus) || Number(meta.httpStatus) < 200 || Number(meta.httpStatus) > 299 || !integer(meta.requestBytes) || !integer(meta.responseBytes) || (meta.retryAfterMs !== undefined && !duration(meta.retryAfterMs))) throw new Error('Malformed HTTP execution metadata');
+      allowed(meta, ['kind', 'status', 'httpStatus', 'durationMs', 'requestBytes', 'responseBytes', 'retryAfterMs', 'costUsd']);
+      if (!integer(meta.httpStatus) || Number(meta.httpStatus) < 200 || Number(meta.httpStatus) > 299 || !integer(meta.requestBytes) || !integer(meta.responseBytes) || (meta.retryAfterMs !== undefined && !duration(meta.retryAfterMs)) || (meta.costUsd !== undefined && !duration(meta.costUsd))) throw new Error('Malformed HTTP execution metadata');
     } else if (meta.kind === 'subprocess') {
       allowed(meta, ['kind', 'status', 'stdout', 'stderr', 'stdoutBytes', 'stderrBytes', 'stdoutTruncated', 'stderrTruncated', 'exitCode', 'exitSignal', 'durationMs', 'termination', 'terminationMode', 'errorCode']);
       if (typeof meta.stdout !== 'string' || typeof meta.stderr !== 'string' || !integer(meta.stdoutBytes) || !integer(meta.stderrBytes) || typeof meta.stdoutTruncated !== 'boolean' || typeof meta.stderrTruncated !== 'boolean' || meta.exitCode !== 0 || meta.exitSignal !== null || !['not_requested', 'confirmed', 'unconfirmed'].includes(String(meta.termination)) || !['direct-child', 'process-group'].includes(String(meta.terminationMode)) || (meta.errorCode !== undefined && typeof meta.errorCode !== 'string')) throw new Error('Malformed process execution metadata');

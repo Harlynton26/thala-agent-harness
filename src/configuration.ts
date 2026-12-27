@@ -15,6 +15,8 @@ export interface WorkflowDefinition { readonly id: string; readonly name: string
 export interface HarnessConfiguration { readonly agents: readonly AgentDefinition[]; readonly workflows: readonly WorkflowDefinition[] }
 export interface HostConnection {
   readonly id: string; readonly provider: string; readonly mode: 'offline' | 'live';
+  readonly models?: readonly string[];
+  readonly readiness?: 'configured' | 'credentials_missing' | 'unconfigured' | 'unsupported';
   readonly enabled: boolean; readonly permissions: 'read-only';
   readonly authorizedForLiveRequests?: boolean;
   readonly capabilities: readonly ConnectionCapability[];

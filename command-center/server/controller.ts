@@ -1,3 +1,4 @@
+import { DefinitionLibrary } from './definitions.js';
 import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -15,6 +16,7 @@ export function defaultConfiguration(): HarnessConfiguration {
 }
 /** Local application coordinator. Only host-installed offline connections are enabled. */
 export class CommandController {
+  readonly definitions: DefinitionLibrary;
   private run: RunView | null = null;
   private aborter: AbortController | undefined;
   private pending: Promise<void> = Promise.resolve();
@@ -31,7 +33,7 @@ export class CommandController {
   constructor(private readonly pacing = { agentMs: 900, verifierMs: 150 }, private readonly options: { history?: LocalExecutionHistory; connections?: HostConnection[]; beforeStart?: (runId: string | undefined) => void } = {}) {
     this.temporary = options.history ? undefined : mkdtempSync(join(tmpdir(), 'thala-room-test-'));
     this.history = options.history ?? new LocalExecutionHistory(this.temporary!);
-    this.connections = [{ id: 'offline-echo', provider: 'offline', mode: 'offline', enabled: true, permissions: 'read-only', capabilities: [...connectionCapabilities], createAdapter: () => ({ generate: async request => { await delay(this.pacing.agentMs, undefined, { signal: request.signal }); return { text: request.input }; } }) }, ...['codex-cli', 'openai-api'].map(id => ({ id, provider: id, mode: 'live' as const, enabled: false, permissions: 'read-only' as const, capabilities: [...connectionCapabilities], createAdapter() { throw new Error('Live connections are disabled'); } }))];
+    this.connections = [{ id: 'offline-echo', models: ['fixture'], provider: 'offline', mode: 'offline', enabled: true, permissions: 'read-only', capabilities: [...connectionCapabilities], createAdapter: () => ({ generate: async request => { await delay(this.pacing.agentMs, undefined, { signal: request.signal }); return { text: request.input }; } }) }, ...['codex-cli', 'openai-api', 'openrouter-api', 'gemini-api', 'ollama-api'].map(id => ({ id, provider: id, readiness: id === 'codex-cli' ? 'unsupported' as const : 'unconfigured' as const, mode: 'live' as const, enabled: false, permissions: 'read-only' as const, capabilities: [...connectionCapabilities], createAdapter() { throw new Error('Live connections are disabled'); } }))];
     for (const binding of options.connections ?? []) { const index = this.connections.findIndex(item => item.id === binding.id); if (index >= 0) this.connections[index] = binding; else this.connections.push(binding); }
     this.configuration = this.validate(defaultConfiguration());
     const records = this.history.readRecords();
@@ -55,6 +57,7 @@ export class CommandController {
       run.recovered = true; this.runs.set(run.id!, run);
     }
     this.run = [...this.runs.values()].at(-1) ?? null;
+    this.definitions=new DefinitionLibrary(this.history,{connections:()=>this.connections,current:()=>this.configurationSnapshot(),configure:c=>this.configure(c)});
   }
   private verifier(): VerificationEngine { return new VerificationEngine([textEqualsVerifier, numericVerifier, normalizedTextVerifier, jsonSchemaVerifier].map(verifier => ({ id: verifier.id, verify: async context => { await delay(this.pacing.verifierMs, undefined, { signal: context.signal }); return verifier.verify(context); } }))); }
   private validate(value: unknown): HarnessConfiguration { return validateConfiguration(value, this.connections, this.verifier()); }

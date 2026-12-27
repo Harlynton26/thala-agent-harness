@@ -9,14 +9,14 @@ afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
 function go(name: string) { if (['Changes','Git','Preview','Files'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Workspace'})); if (['Agent Registry','Verification','Logs','Run History'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Agent Room'})); fireEvent.click(screen.getByRole('link', { name })); }
 function initial(): Snapshot {
   const tasks = ['survey', 'analyze', 'seal'].map((id, i) => ({ id, agentId: ['oracle', 'nautilus', 'aegis'][i]!, instruction: 'Offline fixture', input: '', acceptanceCriteria: [{ id: 'exact', description: 'Match the fixed reference.', verifierId: 'text.equals', expected: ['SIGNAL: ATLAS-07', 'PATTERN: STABLE', 'REPORT: VERIFIED'][i]! }] }));
-  return { agents: [{ id: 'oracle', name: 'ORACLE', role: 'Signal cartographer', glyph: '01' }, { id: 'nautilus', name: 'NAUTILUS', role: 'Pattern analyst', glyph: '02' }, { id: 'aegis', name: 'AEGIS', role: 'Report custodian', glyph: '03' }], workflows: [{ id: 'atlas-survey', name: 'Survey', description: '', tasks }, { id: 'verification-check', name: 'Challenge', description: '', tasks }], run: null };
+  const snapshot: Snapshot = { agents: [{ id: 'oracle', name: 'ORACLE', role: 'Signal cartographer', glyph: '01' }, { id: 'nautilus', name: 'NAUTILUS', role: 'Pattern analyst', glyph: '02' }, { id: 'aegis', name: 'AEGIS', role: 'Report custodian', glyph: '03' }], workflows: [{ id: 'atlas-survey', name: 'Survey', description: '', tasks }, { id: 'verification-check', name: 'Challenge', description: '', tasks }], run: null }; snapshot.configuration={agents:snapshot.agents.map(a=>({id:a.id,name:a.name,role:a.role,instructions:'Offline fixture',provider:'offline',connectionId:'offline-echo',model:'fixture',capabilities:['text-output','handoff-input','cooperative-cancellation']})),workflows:snapshot.workflows};snapshot.connections=[{id:'offline-echo',provider:'offline',mode:'offline',enabled:true,models:['fixture'],permissions:'read-only',capabilities:['text-output','handoff-input','cooperative-cancellation']}];return snapshot;
 }
 function running(): Snapshot {
   return { ...initial(), run: { workflowId: 'atlas-survey', status: 'running', startedAt: new Date().toISOString(), durationMs: 20, taskDurations: {}, events: [{ type: 'run.started', runId: 'fixture', timestamp: '2026-12-20T12:00:00.000Z' }, { type: 'task.started', taskId: 'survey', agentId: 'oracle', runId: 'fixture', timestamp: '2026-12-20T12:00:00.020Z' }] } };
 }
 function harness(value = initial(), additions: Partial<CenterClient> = {}) {
   let receive: (snapshot: Snapshot) => void = () => {};
-  const client: CenterClient = {
+  const client: CenterClient = { definitions:{list:vi.fn(async()=>({revision:0,items:[]})),preview:vi.fn(),save:vi.fn(),activate:vi.fn(),export:vi.fn()},
     connect: vi.fn(async (signal, handler) => { receive = handler; handler(value); await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true })); }),
     start: vi.fn(async () => {}), cancel: vi.fn(async () => {}), configure: vi.fn(async () => {}), intervene: vi.fn(async () => {}), select: vi.fn(async () => {}),
   };
@@ -31,13 +31,13 @@ describe('THALA Agent Room interface', () => {
     expect(screen.queryByText('OFFLINE SIMULATION')).toBe(null);
     expect(screen.getByText('No exchanged messages yet. Run a workflow to begin.')).toBeTruthy();
     go('Agent Registry');
-    expect(screen.getAllByText('Registered').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByRole('button',{name:'Edit ORACLE'})).toBeTruthy();
     go('Workflows');
     expect((screen.getByRole('button', { name: /Run workflow/ }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole('button', { name: 'Cancel run' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('combobox', { name: 'Workflow to run' })).toBeTruthy();
     go('Settings');
-    expect(screen.getByText('Offline agents enabled. Live integrations disabled.')).toBeTruthy();
+    expect(screen.getByText('Ready · offline simulation')).toBeTruthy();
     go('Agent Room');
     expect(screen.getByRole('link', { name: 'Skip to content' })).toBeTruthy();
     expect(screen.getByRole('log')).toBeTruthy();
@@ -82,15 +82,13 @@ describe('THALA Agent Room interface', () => {
     go('Verification');
     expect(await screen.findByText(/Run cancelled/)).toBeTruthy();
     expect(screen.getByText(/Stage: verification · Scope: run/)).toBeTruthy();
-    go('Agent Registry'); expect(screen.getByText('Skipped')).toBeTruthy(); go('Verification');
+    go('Agent Registry'); expect(screen.getByRole('heading',{name:'Active agents'})).toBeTruthy(); go('Verification');
     expect(screen.getByText('No verification report: task cancelled.')).toBeTruthy();
     expect(screen.queryByText(/Evidence appears when the run settles/)).toBe(null);
   });
   it('allows task selection without changing the workflow', async () => {
     harness(); await screen.findByRole('main');
-    go('Agent Registry'); fireEvent.click(screen.getByRole('button', { name: 'Inspect NAUTILUS' }));
-    expect(screen.getByRole('button', { name: 'Inspect NAUTILUS' }).getAttribute('aria-pressed')).toBe('true');
-    go('Verification'); expect(screen.getByText('PATTERN: STABLE')).toBeTruthy();
+    go('Verification'); fireEvent.change(screen.getByRole('combobox',{name:'Verification task'}),{target:{value:'analyze'}}); expect(screen.getByText('PATTERN: STABLE')).toBeTruthy();
   });
   it('shows human-review uncertainty without presenting a verified criterion', async () => {
     const value = running(); value.run!.status = 'failed';
@@ -138,12 +136,11 @@ describe('event-derived view model', () => {
   });
 });
 describe('durable Agent Room controls', () => {
-  it('selects the latest active assignment when an agent is reused and retains measured task duration', async () => {
+  it('keeps live task progress in run details while the registry shows configured agents', async () => {
     const value = running(); Object.assign(value.workflows[0]!.tasks[1]!, { agentId: 'oracle' });
     value.run!.events.push({ type: 'task.succeeded', taskId: 'survey', agentId: 'oracle', runId: 'fixture', timestamp: '' }, { type: 'task.started', taskId: 'analyze', agentId: 'oracle', runId: 'fixture', timestamp: '' });
     value.run!.taskDurations.analyze = 1250;
-    harness(value); await screen.findByRole('main'); go('Agent Registry'); const card = screen.getByRole('button', { name: 'Inspect ORACLE' });
-    expect(card.textContent).toContain('Executing'); expect(card.textContent).toContain('analyze · 1.25s');
+    harness(value); await screen.findByRole('main'); fireEvent.click(screen.getByRole('button',{name:'Show run details'})); expect(document.querySelector('.run-task-list')?.textContent).toContain('analyzeExecuting'); go('Agent Registry'); expect(screen.getByRole('button',{name:'Edit ORACLE'})).toBeTruthy();
   });
   it('renders chronological real entries once across snapshot replacement and escapes untrusted text', async () => {
     const value = running(); value.run!.room = [{ sequence: 1, timestamp: '2026-12-20T12:00:00.000Z', kind: 'message', role: 'human', taskId: 'survey', text: 'Actual request', redacted: false }, { sequence: 2, timestamp: '2026-12-20T12:00:01.000Z', kind: 'message', role: 'agent', taskId: 'survey', agentId: 'oracle', text: '<script>untrusted()</script>', redacted: true }];
@@ -163,8 +160,8 @@ describe('durable Agent Room controls', () => {
   });
   it('sends user configuration only through validation and keeps host policy out of editable grants', async () => {
     const h = harness(); await screen.findByRole('main'); const config = { agents: [], workflows: [] };
-    go('Settings'); fireEvent.click(screen.getByText('Edit agents and workflows')); fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: JSON.stringify(config) } }); fireEvent.click(screen.getByRole('button', { name: 'Validate and save' })); await waitFor(() => expect(h.client.configure).toHaveBeenCalledWith(config));
-    expect(screen.queryByText('Command Center')).toBe(null); expect(screen.queryByText('Mission control')).toBe(null); expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings');
+    go('Workflows'); fireEvent.click(screen.getByText('Advanced configuration (JSON)')); fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: JSON.stringify(config) } }); fireEvent.click(screen.getByRole('button', { name: 'Validate and save' })); await waitFor(() => expect(h.client.configure).toHaveBeenCalledWith(config));
+    expect(screen.queryByText('Command Center')).toBe(null); expect(screen.queryByText('Mission control')).toBe(null); expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Workflows');
   });
 });
 
@@ -198,13 +195,13 @@ describe('persistent application navigation', () => {
     fireEvent.change(screen.getByLabelText('Continuation note (optional)'), { target: { value: 'Pending human review' } });
     fireEvent.change(screen.getByLabelText('Conversation filter'), { target: { value: 'verification' } });
     const main = screen.getByRole('main'); main.scrollTop = 240; fireEvent.scroll(main);
-    go('Settings'); expect(main.scrollTop).toBe(0);
-    fireEvent.click(screen.getByText('Edit agents and workflows'));
+    go('Workflows'); expect(main.scrollTop).toBe(0);
+    fireEvent.click(screen.getByText('Advanced configuration (JSON)'));
     fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: '{"unfinished":true}' } });
     go('Agent Room'); expect(main.scrollTop).toBe(240);
     expect((screen.getByLabelText('Continuation note (optional)') as HTMLInputElement).value).toBe('Pending human review');
     expect((screen.getByLabelText('Conversation filter') as HTMLSelectElement).value).toBe('verification');
-    go('Settings'); expect((screen.getByLabelText('Agent and workflow configuration (JSON)') as HTMLTextAreaElement).value).toBe('{"unfinished":true}');
+    go('Workflows'); expect((screen.getByLabelText('Agent and workflow configuration (JSON)') as HTMLTextAreaElement).value).toBe('{"unfinished":true}');
     expect(h.client.intervene).not.toHaveBeenCalled(); expect(h.client.configure).not.toHaveBeenCalled();
   });
   it('reconnects explicitly from another view without starting or selecting a workflow', async () => {

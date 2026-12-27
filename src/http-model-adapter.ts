@@ -13,9 +13,9 @@ export interface GenerationParameters {
 
 export interface HttpModelProtocol {
   readonly endpoint: string;
-  readonly authentication: Readonly<{ environmentVariable: string; headerName: string; prefix: string }>;
+  readonly authentication: Readonly<{ environmentVariable: string; headerName: string; prefix: string }> | null;
   encode(request: ModelRequest, parameters: GenerationParameters): unknown;
-  decode(payload: unknown, parameters: GenerationParameters): Readonly<{ text: string; usage?: TokenUsage }>;
+  decode(payload: unknown, parameters: GenerationParameters): Readonly<{ text: string; usage?: TokenUsage; costUsd?: number }>;
 }
 
 export interface HttpModelOptions {
@@ -29,7 +29,7 @@ export interface HttpModelOptions {
 
 /** Safe protocol failure: arbitrary provider error bodies never enter Error.message. */
 export class HttpResponseError extends Error {
-  constructor(readonly status: 'malformed_response' | 'unexpected_response' | 'incomplete' | 'refused', readonly usage?: TokenUsage) {
+  constructor(readonly status: 'malformed_response' | 'unexpected_response' | 'incomplete' | 'refused', readonly usage?: TokenUsage, readonly costUsd?: number) {
     super(`HTTP model response rejected: ${status}`);
   }
 }
@@ -59,15 +59,16 @@ export class HttpModelAdapter implements ModelAdapter {
 
   constructor(protocol: HttpModelProtocol, options: HttpModelOptions) {
     const url = new URL(protocol.endpoint);
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('HTTP model endpoint must be HTTPS without credentials, query, or fragment');
+    const localOllama = protocol.endpoint === 'http://127.0.0.1:11434/api/generate' && protocol.authentication === null;
+    if ((!localOllama && url.protocol !== 'https:') || url.username || url.password || url.search || url.hash) throw new Error('HTTP model endpoint must be HTTPS, or the fixed local Ollama endpoint, without credentials, query, or fragment');
     const auth = protocol.authentication;
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(auth.environmentVariable) || !/^[A-Za-z][A-Za-z0-9-]*$/.test(auth.headerName) || /[\r\n]/.test(auth.prefix)) throw new Error('Invalid HTTP authentication configuration');
+    if (auth === null ? !localOllama : !/^[A-Za-z_][A-Za-z0-9_]*$/.test(auth.environmentVariable) || !/^[A-Za-z][A-Za-z0-9-]*$/.test(auth.headerName) || /[\r\n]/.test(auth.prefix)) throw new Error('Invalid HTTP authentication configuration');
     const parameters = options.generation;
     if (!parameters || !Number.isSafeInteger(parameters.maxOutputTokens) || parameters.maxOutputTokens < 1 || parameters.maxOutputTokens > 1_000_000) throw new Error('An explicit positive maxOutputTokens limit up to 1000000 is required');
     if (parameters.temperature !== undefined && (!Number.isFinite(parameters.temperature) || parameters.temperature < 0 || parameters.temperature > 2)) throw new Error('temperature must be from 0 to 2');
     if (parameters.topP !== undefined && (!Number.isFinite(parameters.topP) || parameters.topP < 0 || parameters.topP > 1)) throw new Error('topP must be from 0 to 1');
     validateTimeout(options.timeoutMs, 'HTTP timeoutMs');
-    this.protocol = Object.freeze({ endpoint: url.href, authentication: Object.freeze({ ...auth }), encode: protocol.encode.bind(protocol), decode: protocol.decode.bind(protocol) });
+    this.protocol = Object.freeze({ endpoint: url.href, authentication: auth === null ? null : Object.freeze({ ...auth }), encode: protocol.encode.bind(protocol), decode: protocol.decode.bind(protocol) });
     this.parameters = Object.freeze({ maxOutputTokens: parameters.maxOutputTokens, ...(parameters.temperature !== undefined ? { temperature: parameters.temperature } : {}), ...(parameters.topP !== undefined ? { topP: parameters.topP } : {}) });
     this.transport = options.transport ?? new FetchHttpTransport();
     if (!['live', 'offline'].includes(this.transport.mode) || typeof this.transport.send !== 'function') throw new Error('HTTP transport must explicitly declare live or offline mode');
@@ -85,9 +86,11 @@ export class HttpModelAdapter implements ModelAdapter {
     let responseBytes = 0;
     let retryAfterMs: number | undefined;
     let credentialUsed: string | undefined;
+    let reportedCost: number | undefined;
     const execution = (status: HttpExecution['status']): HttpExecution => Object.freeze({ kind: 'http', status,
       httpStatus: response && Number.isInteger(response.status) && response.status >= 100 && response.status <= 599 ? response.status : null,
       durationMs: Math.max(0, performance.now() - started), requestBytes, responseBytes,
+      ...(reportedCost === undefined ? {} : { costUsd: reportedCost }),
       ...(retryAfterMs === undefined ? {} : { retryAfterMs }) });
     const fail: (status: HttpExecution['status'], usage?: TokenUsage) => never = (status, usage) => { throw new AgentExecutionError(`HTTP model execution failed: ${status}`, execution(status), usage); };
     try {
@@ -99,7 +102,7 @@ export class HttpModelAdapter implements ModelAdapter {
       requestBytes = Buffer.byteLength(body);
       if (requestBytes > this.requestLimit) fail('request_limit');
       const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json' };
-      if (this.transport.mode === 'live') {
+      if (this.transport.mode === 'live' && this.protocol.authentication !== null) {
         const credential = process.env[this.protocol.authentication.environmentVariable];
         if (!credential || !credential.trim() || credential.length > 8192 || /[\r\n]/.test(credential)) fail('missing_credentials');
         credentialUsed = credential;
@@ -139,8 +142,9 @@ export class HttpModelAdapter implements ModelAdapter {
       catch { fail('malformed_response'); }
       let normalized: ReturnType<HttpModelProtocol['decode']>;
       try { normalized = this.protocol.decode(payload, this.parameters); }
-      catch (error) { if (error instanceof HttpResponseError) fail(error.status, error.usage); fail('malformed_response'); }
+      catch (error) { if (error instanceof HttpResponseError) { if(error.costUsd!==undefined&&Number.isFinite(error.costUsd)&&error.costUsd>=0)reportedCost=error.costUsd; fail(error.status, error.usage); } fail('malformed_response'); }
       if (!normalized || typeof normalized.text !== 'string') fail('malformed_response');
+      if(normalized.costUsd!==undefined){if(!Number.isFinite(normalized.costUsd)||normalized.costUsd<0)fail('malformed_response');reportedCost=normalized.costUsd;}
       if (credentialUsed && normalized.text.includes(credentialUsed)) fail('unexpected_response');
       control.throwIfStopped();
       return Object.freeze({ text: normalized.text, execution: execution('succeeded'), ...(normalized.usage ? { usage: normalized.usage } : {}) });
