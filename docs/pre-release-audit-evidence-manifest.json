@@ -1,0 +1,158 @@
+{
+  "original": "artifacts/pre-release-audit",
+  "preservedCopy": "artifacts/reliability-remediation/audit-baseline",
+  "files": [
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/adversarial/comparison.json",
+      "sha256": "2d3e684ed81a58fe3a61c52151a6cc7ebb02338482bb1dfbb1f552559194b3ef"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/adversarial/comparison.md",
+      "sha256": "4f50838e11db969d5b0b6bb1a1be4d65acdb75e6e66d29e5fa99338638e06c38"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/adversarial/pre-logging-fix-comparison.json",
+      "sha256": "f3191b92bc88fe9830af12536bf2b12d51791372e926f1c059840ce3067a124a"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/adversarial/pre-logging-fix-original-results.json",
+      "sha256": "7ce2aae1d8c34b647212a03800780f0ac6475670910c2b7cb14f5948609169d2"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/adversarial-original-rerun/report.md",
+      "sha256": "3974c5b2ffc24e0cdf6d333dc8b5bfac150795ed62c893064aea0b4c1825dcbe"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/adversarial-original-rerun/results.json",
+      "sha256": "adc7b004b8ef88222dc47e83bb208ed3e5633ead3f8de2719e879a0047158572"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/adversarial.log",
+      "sha256": "a4684c849fb34a3da0aed01ecf9bd84a38142ee3c80fbe92dfc2f499c655f3f2"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/build.log",
+      "sha256": "466e9b14db1586aa0d01647be8781be72d5df83f1bfae0bda16b99243d9d67ca"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/collection-summary.json",
+      "sha256": "a806448f5232b6938d74d0edd6b75ab0240cda4f947051f6ec9aa6cc0631174d"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/core-tests.log",
+      "sha256": "e81b26ff17b540d454b8505542ebac568323f9ca9388ddcff58af7762a800b58"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/development-tests.log",
+      "sha256": "b300fda6c73bac8eb04d177209b8feca73f2268ff96e0e30e3ffb5949dcaa965"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability/comparison.json",
+      "sha256": "f96a6947a0d33d9c61ec622daa9464b73c13adf14ee5f8fbfe9c9bfa6c3ac28b"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability/report.md",
+      "sha256": "573bace165fa9f323104a6c680de268ac7e5d9dd89708f42af49be3424414bc7"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability-nested-adversarial/comparison.json",
+      "sha256": "bfcbad16ec95b8ad3d7b37290515b9db5010992d58f6a0f68f3972559768b764"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability-nested-adversarial/comparison.md",
+      "sha256": "4f50838e11db969d5b0b6bb1a1be4d65acdb75e6e66d29e5fa99338638e06c38"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability-nested-adversarial/pre-logging-fix-comparison.json",
+      "sha256": "f3191b92bc88fe9830af12536bf2b12d51791372e926f1c059840ce3067a124a"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability-nested-adversarial/pre-logging-fix-original-results.json",
+      "sha256": "7ce2aae1d8c34b647212a03800780f0ac6475670910c2b7cb14f5948609169d2"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability-nested-original/report.md",
+      "sha256": "31fc1a6b9ea3b870462ddb6511a77ec548b605c1c294241306cc9ae348bef1bd"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability-nested-original/results.json",
+      "sha256": "26bc3f4379c0a288d11359f16eb133751c77f5d196978fb70e5d3da5c54a14e0"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/durability.log",
+      "sha256": "6997470ab78dfafdb7c2b90ea556b6bb8df6ee16eca325da58d5d3a43acca6a9"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/exit-codes.json",
+      "sha256": "17e5666d9c79f69fed1936d7ee39740659d1e838e8eb70b2c47fef9de6da7e45"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/forged-receipt.json",
+      "sha256": "91c1839f3305aec338dd231db042345305c3911a85a6a0944c512d1de213c8de"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/original/report.md",
+      "sha256": "0d34b7dd7c311529421934135570352f717b21347b970478bcae04af13d7c7d4"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/original/results.json",
+      "sha256": "57686e5e436951501e58b61ce9d95969bb25c4d3ab46df1acedc4792add20df2"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/original.log",
+      "sha256": "0345baceb8c029dc66e4b70fd33d71ff6c4313e4be2ba31a64c12d61ab6762cb"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/preservation-before.json",
+      "sha256": "723488b74042dc2150d822a174b96e736c96dcafdfe9e54463a359f4d4049117"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/prior-reports/execution-history/comparison.json",
+      "sha256": "3f948f329d351dfc5f631a7ae8de67bdfad876a9faf565f94099f3fddf3b9474"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/prior-reports/execution-history/report.md",
+      "sha256": "573bace165fa9f323104a6c680de268ac7e5d9dd89708f42af49be3424414bc7"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/prior-reports/phase-3c1/comparison.json",
+      "sha256": "71a8f40636f45e5007cab9ee95234eca22d015726b53eb8191be75ad86c3de67"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/prior-reports/phase-3c1/comparison.md",
+      "sha256": "4f50838e11db969d5b0b6bb1a1be4d65acdb75e6e66d29e5fa99338638e06c38"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/prior-reports/phase-3c1/pre-logging-fix-comparison.json",
+      "sha256": "f3191b92bc88fe9830af12536bf2b12d51791372e926f1c059840ce3067a124a"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/prior-reports/phase-3c1/pre-logging-fix-original-results.json",
+      "sha256": "7ce2aae1d8c34b647212a03800780f0ac6475670910c2b7cb14f5948609169d2"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/prior-reports/reliability-benchmark/report.md",
+      "sha256": "fe8f792ccfa26f358180df88327497a312da3419e2fdf717402838e94b163ed7"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/prior-reports/reliability-benchmark/results.json",
+      "sha256": "b38239887f4a047b38d94e406e72d4339296dfb4e20899790cd457c6e81d1e2d"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/server-regression.log",
+      "sha256": "68d59947fcebee5de7440efd519fe7b08371870e607ad7ebc477bec6f7593b97"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/ui-regression.log",
+      "sha256": "f298f09224ca79976ae41622f651a7057ed6be0c3d87e20e585c0cde6b3e1296"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/ui-root-diagnostic.log",
+      "sha256": "bb2862a0b33d9006ae5033d9ae309a0b3cdbf3a19bc0b8f2cdbfc039965b2faa"
+    },
+    {
+      "path": "artifacts/reliability-remediation/audit-baseline/write-findings.mjs",
+      "sha256": "7bd2391e333ac489e9966e9b2067f0dbf22eb281ceb336fb86f6b68fecb0b7e4"
+    }
+  ]
+}
