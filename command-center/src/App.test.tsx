@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from './App.js';
 import type { CenterClient } from './api.js';
 import type { Snapshot } from '../server/contracts.js';
 import { duration, label, taskState } from './view-model.js';
 
 afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
-function go(name: string) { if (['Changes','Git','Preview','Files'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Workspace'})); if (['Agent Registry','Verification','Logs','Run History'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Agent Room'})); fireEvent.click(screen.getByRole('link', { name })); }
+function go(name: string) { if (['Appearance','Provider Connections','Permissions and Execution'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Settings'})); if (['Changes','Git','Preview','Files'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Workspace'})); if (['Agent Registry','Verification','Logs','Run History'].includes(name) && !screen.queryByRole('link',{name})) fireEvent.click(screen.getByRole('link',{name:'Agent Room'})); fireEvent.click(screen.getByRole('link', { name })); }
 function initial(): Snapshot {
   const tasks = ['survey', 'analyze', 'seal'].map((id, i) => ({ id, agentId: ['oracle', 'nautilus', 'aegis'][i]!, instruction: 'Offline fixture', input: '', acceptanceCriteria: [{ id: 'exact', description: 'Match the fixed reference.', verifierId: 'text.equals', expected: ['SIGNAL: ATLAS-07', 'PATTERN: STABLE', 'REPORT: VERIFIED'][i]! }] }));
   const snapshot: Snapshot = { agents: [{ id: 'oracle', name: 'ORACLE', role: 'Signal cartographer', glyph: '01' }, { id: 'nautilus', name: 'NAUTILUS', role: 'Pattern analyst', glyph: '02' }, { id: 'aegis', name: 'AEGIS', role: 'Report custodian', glyph: '03' }], workflows: [{ id: 'atlas-survey', name: 'Survey', description: '', tasks }, { id: 'verification-check', name: 'Challenge', description: '', tasks }], run: null }; snapshot.configuration={agents:snapshot.agents.map(a=>({id:a.id,name:a.name,role:a.role,instructions:'Offline fixture',provider:'offline',connectionId:'offline-echo',model:'fixture',capabilities:['text-output','handoff-input','cooperative-cancellation']})),workflows:snapshot.workflows};snapshot.connections=[{id:'offline-echo',provider:'offline',mode:'offline',enabled:true,models:['fixture'],permissions:'read-only',capabilities:['text-output','handoff-input','cooperative-cancellation']}];return snapshot;
@@ -36,7 +36,7 @@ describe('THALA Agent Room interface', () => {
     expect((screen.getByRole('button', { name: /Run workflow/ }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole('button', { name: 'Cancel run' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('combobox', { name: 'Workflow to run' })).toBeTruthy();
-    go('Settings');
+    go('Settings'); go('Provider Connections');
     expect(screen.getByText('Ready · offline simulation')).toBeTruthy();
     go('Agent Room');
     expect(screen.getByRole('link', { name: 'Skip to content' })).toBeTruthy();
@@ -121,6 +121,31 @@ describe('THALA Agent Room interface', () => {
     cleanup(); expect(signal.aborted).toBe(true);
   });
 });
+describe('targeted workflow and settings organization',()=>{
+  it('groups creation, selection, editing and execution before the workflow plan without dispatch',async()=>{
+    const h=harness();await screen.findByRole('main');go('Workflows');const toolbar=screen.getByRole('region',{name:'Workflow toolbar'});
+    for(const name of ['New Workflow','Edit workflow','Advanced configuration','Run workflow','Cancel run'])expect(within(toolbar).getByRole('button',{name})).toBeTruthy();
+    expect(screen.getAllByRole('combobox',{name:'Workflow to run'})).toHaveLength(1);expect(toolbar.compareDocumentPosition(screen.getByRole('heading',{name:'Execution plan'}))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(within(toolbar).getByRole('combobox',{name:'Workflow to run'}),{target:{value:'verification-check'}});fireEvent.click(within(toolbar).getByRole('button',{name:'Edit workflow'}));expect((screen.getByLabelText('Workflow name')as HTMLInputElement).value).toBe('Challenge');
+    fireEvent.click(within(toolbar).getByRole('button',{name:'Advanced configuration'}));expect(screen.getByLabelText('Agent and workflow configuration (JSON)')).toBeTruthy();expect(h.client.start).not.toHaveBeenCalled();expect(h.client.configure).not.toHaveBeenCalled();
+  });
+  it('renders one Settings secondary view and preserves back/forward without reconnecting',async()=>{
+    const h=harness();await screen.findByRole('main');go('Settings');expect(screen.getByRole('navigation',{name:'Settings views'})).toBeTruthy();expect(screen.getByLabelText('Appearance preference')).toBeTruthy();expect(screen.queryByRole('heading',{name:'Provider connections'})).toBeNull();
+    go('Provider Connections');expect(window.location.hash).toBe('#/settings/providers');expect(screen.getByRole('heading',{name:'Provider connections'})).toBeTruthy();expect(screen.queryByLabelText('Appearance preference')).toBeNull();expect(screen.queryByRole('heading',{name:'Permissions and Execution'})).toBeNull();
+    go('Permissions and Execution');expect(screen.getByText('Engine connected')).toBeTruthy();expect(screen.getByRole('heading',{name:'Permissions and Execution'})).toBeTruthy();expect(screen.queryByRole('heading',{name:'Provider connections'})).toBeNull();
+    act(()=>window.history.back());await screen.findByRole('heading',{name:'Provider connections'});act(()=>window.history.forward());await screen.findByRole('heading',{name:'Permissions and Execution'});expect(h.client.connect).toHaveBeenCalledTimes(1);expect(h.client.start).not.toHaveBeenCalled();
+  });
+  it('keeps historical results out of registry, workspace, Settings and workflow setup',async()=>{
+    const value=running();value.run!.status='failed';value.run!.result={runId:'fixture',status:'failed',results:[{taskId:'survey',agentId:'oracle',status:'failed',failureKind:'verification',output:'wrong',error:'Independent reference rejected the candidate',verification:{status:'failed',criteria:[{criterionId:'exact',verifierId:'text.equals',status:'failed',reason:'Reference rejected',evidence:[]}]} }]};harness(value);await screen.findByRole('main');expect(screen.getByLabelText('Selected run')).toBeTruthy();
+    for(const name of ['Agent Registry','Workflows','Workspace','Git','Preview','Settings','Provider Connections','Permissions and Execution']){go(name);expect(screen.queryByLabelText('Selected run')).toBeNull();expect(screen.queryByText('Inspect criteria and evidence →')).toBeNull();}
+    go('Verification');expect(screen.getByLabelText('Selected run')).toBeTruthy();expect(screen.getByText('Independent reference rejected the candidate')).toBeTruthy();
+  });
+  it('preserves active cancellation while hiding execution detail on unrelated views',async()=>{
+    const h=harness(running());await screen.findByRole('main');go('Workflows');expect(screen.getByLabelText('Selected run')).toBeTruthy();const toolbar=within(screen.getByRole('region',{name:'Workflow toolbar'}));expect((toolbar.getByRole('button',{name:'New Workflow'})as HTMLButtonElement).disabled).toBe(true);expect((toolbar.getByRole('button',{name:'Edit workflow'})as HTMLButtonElement).disabled).toBe(true);
+    go('Agent Registry');expect(screen.queryByLabelText('Selected run')).toBeNull();fireEvent.click(within(screen.getByRole('banner')).getByRole('button',{name:'Cancel run'}));await waitFor(()=>expect(h.client.cancel).toHaveBeenCalledTimes(1));expect(h.client.start).not.toHaveBeenCalled();
+  });
+});
+
 describe('event-derived view model', () => {
   it('uses missing duration as a dash and never fabricates execution status', () => {
     expect(duration(undefined)).toBe('—'); expect(duration(0)).toBe('0.00s'); expect(duration(1250)).toBe('1.25s');
@@ -160,7 +185,7 @@ describe('durable Agent Room controls', () => {
   });
   it('sends user configuration only through validation and keeps host policy out of editable grants', async () => {
     const h = harness(); await screen.findByRole('main'); const config = { agents: [], workflows: [] };
-    go('Workflows'); fireEvent.click(screen.getByText('Advanced configuration (JSON)')); fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: JSON.stringify(config) } }); fireEvent.click(screen.getByRole('button', { name: 'Validate and save' })); await waitFor(() => expect(h.client.configure).toHaveBeenCalledWith(config));
+    go('Workflows'); fireEvent.click(screen.getByRole('button',{name:'Advanced configuration'})); fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: JSON.stringify(config) } }); fireEvent.click(screen.getByRole('button', { name: 'Validate and save' })); await waitFor(() => expect(h.client.configure).toHaveBeenCalledWith(config));
     expect(screen.queryByText('Command Center')).toBe(null); expect(screen.queryByText('Mission control')).toBe(null); expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Workflows');
   });
 });
@@ -184,7 +209,7 @@ describe('persistent application navigation', () => {
   it('supports deep links and real browser back/forward without dispatching any work', async () => {
     window.history.replaceState(null, '', '#/verification'); const h = harness();
     await screen.findByRole('heading', { level: 1, name: 'Verification' });
-    go('Agent Registry'); go('Settings'); expect(window.location.hash).toBe('#/settings');
+    go('Agent Registry'); go('Settings'); expect(window.location.hash).toBe('#/settings/appearance');
     act(() => window.history.back()); await screen.findByRole('heading', { level: 1, name: 'Agent Registry' });
     act(() => window.history.forward()); await screen.findByRole('heading', { level: 1, name: 'Settings' });
     expect(h.client.start).not.toHaveBeenCalled(); expect(h.client.connect).toHaveBeenCalledTimes(1);
@@ -196,7 +221,7 @@ describe('persistent application navigation', () => {
     fireEvent.change(screen.getByLabelText('Conversation filter'), { target: { value: 'verification' } });
     const main = screen.getByRole('main'); main.scrollTop = 240; fireEvent.scroll(main);
     go('Workflows'); expect(main.scrollTop).toBe(0);
-    fireEvent.click(screen.getByText('Advanced configuration (JSON)'));
+    fireEvent.click(screen.getByRole('button',{name:'Advanced configuration'}));
     fireEvent.change(screen.getByLabelText('Agent and workflow configuration (JSON)'), { target: { value: '{"unfinished":true}' } });
     go('Agent Room'); expect(main.scrollTop).toBe(240);
     expect((screen.getByLabelText('Continuation note (optional)') as HTMLInputElement).value).toBe('Pending human review');

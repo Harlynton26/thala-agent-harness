@@ -63,6 +63,10 @@ Keep a failed run's criteria and evidence scoped to that run. Never show another
 
 ## Working layouts
 
+Workflows groups New Workflow, workflow selection, editing, advanced configuration and execution controls in one toolbar at the top. Settings has three route-based secondary views: Appearance, Provider Connections, and Permissions and Execution. Keep agent imports and connection links directed to the appropriate dedicated view.
+
+Historical run mode, duration, results and verification banners belong in Conversation, Verification, Run History and Logs. Workflows may show the active selected execution in its own context; Agent Registry, Settings and unrelated workspace views must not inherit a historical run's status. Keep active cancellation reachable across navigation and preserve contextual approval/security warnings.
+
 Conversation is the spacious central reading area. Participants and run details are independently collapsible and resizable on desktop with real keyboard-operable controls. Keep their state above route rendering. Reserve at least 360px for desktop conversation; panel width preferences must shrink when necessary rather than squeeze or overlap its controls. Narrow layouts stack the panels. Recorded human-readable messages and explicit handoffs are separate from raw Logs. Show run mode/status/duration once in its contextual run summary; identifiers and task progress belong in run details.
 
 Files uses an explorer and readable source viewer; Changes shows actual file differences; Git preserves exact staged review and separate approvals; Preview uses available space and respects embedding policies. Avoid capped nested vertical scrolling. The main view is the vertical scroll owner; an embedded application may retain its own scroll boundary. At narrower widths, panels stack and width controls are omitted because width is constrained by the viewport; collapse controls remain available.
