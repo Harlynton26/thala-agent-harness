@@ -1,3 +1,5 @@
+import type { LogicalOperation } from './history.js';
+
 export interface AgentConfig {
   readonly id: string;
   readonly description: string;
@@ -138,6 +140,8 @@ export interface TaskPolicy {
   readonly taskId: string;
   readonly acceptanceCriteria: readonly AcceptanceCriterion[];
   readonly requireDeterministic?: boolean;
+  /** Declaring a cross-run operation mandates matching durable persistence before dispatch. */
+  readonly operation?: LogicalOperation;
   readonly handoff?: Readonly<{ fromTaskId: string; acceptanceCriteria: readonly AcceptanceCriterion[] }>;
 }
 export interface OrchestrationPolicy {

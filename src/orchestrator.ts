@@ -56,6 +56,7 @@ export class SequentialOrchestrator {
       seen.add(task.id);
       const requirements = this.policies.prepare(task);
       const operation = this.operations.get(task.id);
+      if (requirements.operation && (!this.persistence || !operation || operation.logicalOperationId !== requirements.operation.logicalOperationId || operation.repeatability !== requirements.operation.repeatability)) throw new Error('Host operation requires matching durable execution persistence');
       if (this.persistence && !operation) throw new Error('Persistent execution requires a host repeatability declaration for every task');
       return { task: Object.freeze({ ...task, acceptanceCriteria: requirements.acceptanceCriteria, ...(requirements.handoffContract.length ? { handoffContract: requirements.handoffContract } : {}) }), agent, requirements, operation, taskExecutionId: randomUUID(), attemptId: randomUUID() };
     });

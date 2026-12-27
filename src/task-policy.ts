@@ -1,4 +1,5 @@
 import { requireText } from './registry.js';
+import { checkedOperation } from './history.js';
 import type { AcceptanceCriterion, OrchestrationPolicy, TaskPolicy, TaskSpec } from './types.js';
 import type { VerificationEngine } from './verification.js';
 function plain(value: unknown, allowed: string[]): void {
@@ -14,7 +15,7 @@ export class TaskPolicies {
     if (policy !== undefined && (!policy || !Array.isArray(policy.tasks) || (policy.requireTaskPolicies !== undefined && typeof policy.requireTaskPolicies !== 'boolean'))) throw new Error('Invalid orchestration policy');
     this.required = policy?.requireTaskPolicies ?? false;
     for (const item of policy?.tasks ?? []) {
-      plain(item, ['taskId', 'acceptanceCriteria', 'requireDeterministic', 'handoff']);
+      plain(item, ['taskId', 'acceptanceCriteria', 'requireDeterministic', 'handoff', 'operation']);
       requireText(item.taskId, 'Policy task id');
       if (this.tasks.has(item.taskId) || (item.requireDeterministic !== undefined && typeof item.requireDeterministic !== 'boolean')) throw new Error('Invalid or duplicate task policy');
       const criteria = this.established(item.acceptanceCriteria);
@@ -24,7 +25,8 @@ export class TaskPolicies {
         requireText(item.handoff?.fromTaskId, 'Required handoff source');
         handoff = Object.freeze({ fromTaskId: item.handoff.fromTaskId, acceptanceCriteria: this.established(item.handoff.acceptanceCriteria) });
       }
-      this.tasks.set(item.taskId, Object.freeze({ taskId: item.taskId, acceptanceCriteria: criteria, requireDeterministic: item.requireDeterministic ?? true, ...(handoff ? { handoff } : {}) }));
+      const operation = item.operation === undefined ? undefined : checkedOperation(item.operation);
+      this.tasks.set(item.taskId, Object.freeze({ taskId: item.taskId, acceptanceCriteria: criteria, requireDeterministic: item.requireDeterministic ?? true, ...(handoff ? { handoff } : {}), ...(operation ? { operation } : {}) }));
     }
   }
   private established(criteria: readonly AcceptanceCriterion[]): readonly AcceptanceCriterion[] {
@@ -50,6 +52,6 @@ export class TaskPolicies {
     if (task.handoffContract !== undefined && task.handoffFrom === undefined) throw new Error('Handoff contract requires a source');
     const proposed = task.handoffContract === undefined ? [] : this.verifier.prepare(task.handoffContract);
     const handoffContract = this.merge(proposed, policy?.handoff?.acceptanceCriteria ?? []);
-    return { acceptanceCriteria, handoffContract, requireDeterministic: policy?.requireDeterministic ?? false, requireReferences: policy !== undefined };
+    return { acceptanceCriteria, handoffContract, requireDeterministic: policy?.requireDeterministic ?? false, requireReferences: policy !== undefined, operation: policy?.operation };
   }
 }
