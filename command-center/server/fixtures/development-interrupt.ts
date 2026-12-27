@@ -1,0 +1,4 @@
+import { fixture, request } from './development-fixture.js';
+const f=await fixture();const phase=process.argv[2]==='verification'?'verifying':'executing';const record=f.history.record.bind(f.history);f.history.record=(kind,identity,payload)=>{record(kind,identity,payload);if(kind==='development.state'&&(payload as {run?:{phase:string}}).run?.phase===phase)process.exit(77);};
+const plan=await f.development.prepare(request);console.log(JSON.stringify({base:f.base,id:plan.id,digest:plan.digest}));await f.development.start(plan.id,plan.digest,false);
+if(phase==='verifying'){await f.development.settled();await f.development.apply(plan.id,plan.digest,f.development.status().current!.proposal!.proposal.digest);const review=await f.development.prepareVerification(plan.id,plan.digest);await f.development.verify(plan.id,plan.digest,review.digest);}

@@ -1,0 +1,57 @@
+# OpenRouter free text proposals
+
+## Selected route and pricing policy
+
+Initial supported model: `particle-ai/particle-1:free`, pinned to advertised endpoint `particle-ai/fp8`. Official public metadata currently advertises zero prompt/completion prices, active service, text output, JSON response formatting and explicit tool_choice none. The coding-oriented model is suitable for attempting structured proposals; quality and real quota/auth availability are untested. The base paid ID, other free models, and auto/random routers are rejected. Model aliases accepted in the response are only the selected ID and its documented-family base ID; this does not permit requesting the paid base route.
+
+`OpenRouterAdapter` reuses HttpModelAdapter/FetchHttpTransport. Credentials come only from `OPENROUTER_API_KEY`, per authorized request. It never consults OpenAI variables or CLI authentication. It sends one fixed-model Chat Completions request with max_tokens, JSON-object output, tools=[], tool_choice=none, parallel_tool_calls=false, plugins=[], stream=false. Task-specific host JSON schemas still independently validate content. No tool execution or filesystem interface exists in this adapter.
+
+Mandatory host-owned quote: exact model/endpoint, checkedAt no older than one hour and not in the future, every advertised catalog/endpoint pricing value zero, and required endpoint parameters. The public-metadata confirmation function checks text modality, active endpoint and explicit none tool support. Quote validation happens at construction and dispatch; there is no automatic refresh or network preflight hidden in generation.
+
+Every request includes provider.only and order for that endpoint, allow_fallbacks=false, require_parameters=true, and max_price prompt/completion/request/image=0. There is no models array, model-router alias, retry loop, paid fallback, web plugin, credential purchase, or top-up mechanism. Native HTTP disables redirects. Bounds and cancellation/deadlines use the existing lifecycle infrastructure. Failed/429 requests stop the workflow; no automatic retries or replacement models. The budget counts THALA client requests; upstream internal computation/attempts are not observable and are not claimed to be exactly bounded.
+
+Responses must be one completed assistant JSON object, no tools/refusal/truncation, an approved model identity, valid available token counts, and provider-reported usage.cost exactly numeric zero. Missing/nonzero/malformed cost or upstream-cost anomalies fail closed. Available reported cost is retained in HttpExecution.costUsd, including positive reported cost on a rejected response; absent token counts stay unavailable, not zero. The runtime result validator validates the optional cost field. Reasoning fields are not persisted or interpreted as conversation.
+
+Zero pricing is a provider quote and routing/billing contract, not an independent audit of a remote company's billing. A returned cost report is not a retroactive spending control. Before-request zero price ceilings are the spending safeguard; after-request cost checking detects anomalies. If a provider ignores its contract THALA cannot undo a charge. No absolute protection against a dishonest provider/account-side fees is claimed. No funds were purchased, authenticated account details inspected, or live inference attempted.
+
+## Host integration
+
+The host loader accepts provider `openrouter-api`, exactly the selected model, maxOutputTokens and freeQuote. Executable, working-directory and credential-variable overrides are rejected for this connection. OpenRouter is restricted to an explicit `purpose: proposal-only`, empty checkId scope. File application remains separately human-approved; the result is proposal_applied (functionally unverified). A quote or cost report is never functional verification. Existing OpenAI/CLI policy, criteria, durable reservations, request budgets and workspace boundaries remain unchanged. No host policy was activated by implementation.
+
+No UI or runtime dependency was added. The existing configuration editor and proposal-only controls consume this optional connection. The configured model/limits/source versions are bound by the normal frozen scope digest, while the loaded host binding captures immutable pricing policy. An expired quote requires a new host review/refresh; it does not silently switch to a different connection.
+
+## Offline validation
+
+`npm test`; `npm run center:build`; `npm run center:test` with the installed host-approved THALA_TEST_GIT for native isolated Git fixtures. Run sequentially. `npm run demo:openrouter` uses an explicitly offline, in-memory three-role fixture through orchestration and independent deterministic fixture verification. It reads no keys, applies no files, runs no project code and contacts no provider. Its responses are never used by the live configuration.
+
+Core tests cover authorization, credential separation, fixed routing/zero ceilings, stale/future/missing/paid pricing, unsupported endpoint parameters, missing/nonzero cost, untrusted tools/JSON, substitution, usage validation, HTTP errors/429 without retries, output bounds, cancellation and late responses. Server tests exercise host loading, the novel live-configuration schema, separate live scope/file approvals, proposal-only enforcement and rejection of self-reported success. See artifacts/openrouter for preserved validation logs and research snapshots. Earlier typing/result-contract fixture failures are retained, not represented as passes.
+
+## One future owner-authorized live demonstration
+
+This is preparation, not permission to perform it. Expected model inference cost under the confirmed quote and enforced routing limits: **$0**. No credit purchase or subscription is required by this plan. Free capacity/account restrictions can still deny service. Do not buy credits, retry or switch models to overcome a blocker. OpenRouter and Particle AI receive the approved prompt/context; review their current data handling and your account policy. THALA does not guarantee provider retention behavior.
+
+1. Use the existing fresh disposable `../wavelab-live-preflight-20261223-01/project` (relative to the THALA repository). Confirm it still contains only README/requirements/contract/ignore files, not a completed application. The original validated offline project must remain untouched.
+2. Before authorizing anything, refresh **public metadata only**: from the repository, `npm run build`, then `node dist/examples/openrouter-pricing.js > .state/openrouter-policy.candidate.json`. The helper makes exactly two bounded unauthenticated GETs (catalog and selected endpoints), no inference/account calls, no key read and no retries. Failure stops preparation. Review the JSON candidate; never blindly replace an existing host policy. Merge its connection into host-owned `.state/development-host.json`, preserving unrelated settings. Refresh again if the one-hour quote expires.
+3. Separately review approved directory policy `.state/local-access.json`. Add only the exact resolved project directory as workspace `wavelab-live`, preserving existing roots/previews. Resolve the path with `(Resolve-Path '..\wavelab-live-preflight-20261223-01\project').Path`. The policy has top-level workspaces/previews arrays; a workspace entry contains id, name and absolute path. Do not approve its parent, host/evidence directories or THALA source. Do not add a preview origin or executable for this proposal-only demonstration.
+4. The owner supplies an OpenRouter-only key to the local host environment. In PowerShell 7 use `$env:OPENROUTER_API_KEY = Read-Host 'OpenRouter API key' -MaskInput`. Do not paste the key into chat, JSON, a command literal, source files, .env files, logs or the interface. Do not replace OPENAI_API_KEY. This key setup does not authorize inference. Restart THALA (`npm run center`) with that environment. Inspect connection availability; no automatic model request occurs at startup.
+5. In Workspace select wavelab-live. In Settings validate/save `examples/openrouter-proposal-configuration.json`. This contains Architect, Developer and Reviewer roles, actual task instructions and host-owned structural schemas; it contains no scripted responses or implementation assets. Select workflow WaveLab free-model proposals.
+6. In Workflows set sources to exactly `requirements.md` and `CONTRACT.md` (one per line), Host functional check to Proposal generation only, Proposal task implementation, Review task review. Limits: **3 client inference POSTs maximum**, **8192 output tokens/request** (maximum 24576 output tokens, including model reasoning as accounted by the provider), **180000 ms/run**, **60000 ms/task**, 64 KiB/request and response. Maximum source context remains 16 KiB. Prepare configured development and inspect the frozen model, workspace, exact source hashes and criteria. Preparation does not dispatch.
+7. **Stop for fresh owner authorization.** Proposed wording: “I authorize one THALA proposal-only WaveLab demonstration using particle-ai/particle-1:free on particle-ai/fp8, confirmed zero pricing and zero price ceilings, at most three requests with the displayed token/deadline limits, sending only the approved requirements/contract and role handoffs. No retries, fallback, tools, direct writes, project execution or Git actions.” Only after that authorization should the owner approve the exact scope checkbox and Start approved agents.
+8. Inspect actual messages/handoffs and the proposal in Changes. Schema acceptance and the Reviewer opinion are not independent functional correctness. Stop at proposed changes for this demonstration: **file application is not included**. It needs a separate exact-content approval. Project execution, build, Preview server execution and every Git operation remain outside this authorization. A revision requires a new explicit scope; no retries.
+9. Record status, request count, durations, reported usage/cost and any failure from durable history. Stop on authentication, quota, nonzero/missing pricing/cost, malformed output, verification failure, deadline or cancellation. Clean up the owner's temporary process environment key when the host session ends. No automatic commit/push.
+
+## Remaining blockers
+
+No OPENROUTER_API_KEY was present in the development process; authentication, account quotas/privacy restrictions, exact live response normalization and real proposal quality are unverified. Public endpoint availability is not an inference test. Strict checks may reject a legitimate but changed provider response; do not relax them to obtain a pass without review. Free-model availability and pricing can change; the helper must confirm them immediately before the planned scope.
+
+The project-execution boundary remains blocked, independently of proposal generation. No project-code execution or new isolation backend was enabled. See project-isolation-investigation.md. Original benchmark references and observer/process-isolation limitations are preserved.
+
+## Official references
+
+- https://openrouter.ai/particle-ai/particle-1:free
+- https://openrouter.ai/api/v1/models
+- https://openrouter.ai/api/v1/models/particle-ai/particle-1:free/endpoints
+- https://openrouter.ai/docs/guides/routing/provider-selection
+- https://openrouter.ai/docs/guides/routing/model-variants/free
+- https://openrouter.ai/docs/api_reference/limits
+- https://openrouter.ai/docs/guides/features/structured-outputs

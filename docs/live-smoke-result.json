@@ -1,0 +1,90 @@
+{
+  "checkpoint": "364f53f",
+  "timestamp": "2026-12-20T19:31:56.152Z",
+  "authorizedCliTaskLimit": 1,
+  "cliTaskAttempts": 1,
+  "harnessRetries": 0,
+  "sandbox": "read-only",
+  "taskDeadlineMs": 60000,
+  "runDeadlineMs": 75000,
+  "permissionControls": "Existing provider approval policy preserved; no trust, bypass, or rule-skipping flags",
+  "workspace": {
+    "initialContent": "Only generated Git metadata; no personal data, credential files, or project source",
+    "changed": false,
+    "cleanup": "removed"
+  },
+  "status": "succeeded",
+  "durationMs": 9264.4,
+  "cliVersion": "codex-cli 0.179.0",
+  "execution": {
+    "status": "succeeded",
+    "exitCode": 0,
+    "exitSignal": null,
+    "durationMs": 8927.49,
+    "stdoutBytes": 380,
+    "stderrBytes": 453,
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "termination": "not_requested",
+    "terminationMode": "direct-child"
+  },
+  "verification": {
+    "status": "passed",
+    "expected": "THALA_SMOKE_OK",
+    "actual": "THALA_SMOKE_OK",
+    "reason": "Output matches expected text exactly",
+    "verifierId": "text.equals",
+    "evidence": [
+      {
+        "criterionId": "exact-smoke-response",
+        "status": "passed",
+        "expected": "THALA_SMOKE_OK",
+        "actual": "THALA_SMOKE_OK"
+      }
+    ]
+  },
+  "failures": [],
+  "lifecycle": [
+    {
+      "type": "run.started",
+      "timestamp": "2026-12-20T19:31:56.281Z",
+      "runId": "636741c1-d543-4e01-a405-039e462534bf"
+    },
+    {
+      "taskId": "smoke",
+      "agentId": "codex-smoke",
+      "type": "task.started",
+      "timestamp": "2026-12-20T19:31:56.281Z",
+      "runId": "636741c1-d543-4e01-a405-039e462534bf"
+    },
+    {
+      "taskId": "smoke",
+      "agentId": "codex-smoke",
+      "type": "task.verified",
+      "timestamp": "2026-12-20T19:32:05.414Z",
+      "runId": "636741c1-d543-4e01-a405-039e462534bf"
+    },
+    {
+      "taskId": "smoke",
+      "agentId": "codex-smoke",
+      "type": "task.succeeded",
+      "timestamp": "2026-12-20T19:32:05.414Z",
+      "runId": "636741c1-d543-4e01-a405-039e462534bf"
+    },
+    {
+      "type": "run.finished",
+      "status": "succeeded",
+      "timestamp": "2026-12-20T19:32:05.414Z",
+      "runId": "636741c1-d543-4e01-a405-039e462534bf"
+    }
+  ],
+  "limitations": [
+    "Windows termination covers only the direct child; descendants may survive.",
+    "POSIX process-group termination is best effort and is not validated by this Windows test.",
+    "Read-only flags do not constitute complete OS or process-tree isolation.",
+    "No second task invocation or harness retry is authorized; CLI-internal network behavior is separately reported only if observed."
+  ],
+  "observedCliRetryMarker": false,
+  "runId": "636741c1-d543-4e01-a405-039e462534bf",
+  "metadataProcessCount": 2
+}

@@ -1,0 +1,23 @@
+{
+  "baseline": "Phase 3B original final run",
+  "generatedAt": "2026-12-22T15:47:46.442Z",
+  "referenceSha256": "e4b23c609d8cffbd27ea011c5b29620a91abc05c7412010c2909a0dfa5b86345",
+  "implementationSha256": "d64805e798171d3dbb94515e7d8cda3fa495330b74515a19824666d694cd453a",
+  "summary": {
+    "correct_acceptance": 9,
+    "correct_rejection": 60,
+    "false_acceptance": 24,
+    "false_rejection": 3,
+    "harness_errors": 0,
+    "operational_failures": 24
+  },
+  "filesSha256": {
+    "results.json": "4371a1a363dd3d15fe0ce270142a4017c22f824ef6a413928f8b63032457a965",
+    "report.md": "cd78b5e80eee7a5c8a948d18de48af66ba88527654bf159d82040ea507a26ef0"
+  },
+  "fixtureLfSha256": {
+    "reference.ts": "233d9b7af9e577357f0d1651c08da7bae2ac0a39c0fbbdab86de280719e2eb21",
+    "scenarios.ts": "1c3b231e7af6e9160782fae111c0ae2dcefc23cc79d47bc52e0ea6ab7139351f",
+    "evaluate.ts": "e2c2acd9567e6c24325d506d7b38cb83038b66e158d7a909eea59c61da88db68"
+  }
+}
