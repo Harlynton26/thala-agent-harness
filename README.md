@@ -35,6 +35,60 @@ The supported benchmark retains unresolved outcomes and indeterminate overall er
 - Maintain provider independence and explicit human oversight.
 - Report uncertainty and verification limitations transparently.
 
+  ## THALA in Action
+
+The following screenshots demonstrate THALA's local interface using
+controlled offline agents and predefined verification references.
+
+### Workflow Orchestration
+
+Configure sequential agents, task dependencies, handoffs, and
+independently established acceptance criteria.
+
+![THALA Workflow Orchestration](docs/screenshots/thala-workflow.png)
+
+### Independent Verification
+
+THALA evaluates candidate responses against explicit acceptance
+criteria and records the evidence supporting each decision.
+
+![Successful Verification](docs/screenshots/thala-verification-pass.png)
+
+### Incorrect Result Detection
+
+An intentionally incorrect agent response is rejected when it fails
+to match the established reference. The failed workflow demonstrates
+the expected verification behavior.
+
+![Verification Rejection](docs/screenshots/thala-verification-reject.png)
+
+<details>
+<summary><strong>Explore additional interface screenshots</strong></summary>
+
+### Agent Registry
+
+Configure agent identities, provider assignments, and portable
+agent definitions.
+
+![Agent Registry](docs/screenshots/thala-agent-registry.png)
+
+### Provider Connections
+
+Review supported integrations, connection readiness, and
+authorization requirements.
+
+![Provider Connections](docs/screenshots/thala-provider-connections.png)
+
+### Controlled Workspace
+
+Manage approved project directories and workspace access boundaries.
+
+![Controlled Workspace](docs/screenshots/thala-workspace.png)
+
+</details>
+
+---
+
 ## Implemented capabilities
 
 - Configurable agents, teams and sequential workflows with explicit tasks, handoffs and acceptance criteria. Versioned JSON import/export includes validation, compatibility preview and separately reviewed activation; importing never authorizes execution.
