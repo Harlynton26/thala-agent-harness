@@ -1,3 +1,9 @@
 # Preserve the original benchmark artifact bytes across Windows checkouts.
 benchmark/baselines/phase-3b/* -text
 benchmark/baselines/phase-3c1/* -text
+
+# Preserve committed reliability audit JSON bytes for integrity checks on Windows.
+docs/pre-release-reliability-results.json -text
+docs/pre-release-reliability-findings.json -text
+docs/pre-release-audit-evidence-manifest.json -text
+docs/reliability-remediation-results.json -text

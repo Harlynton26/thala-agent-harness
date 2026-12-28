@@ -61,7 +61,51 @@ const countDuplicates = p => ({ measuredTrials: p.rows.filter(r => p.id === 'ori
   excessDispatches: p.rows.reduce((n, r) => n + (p.id === 'original-current' ? ['duplicate-submission', 'concurrent-submission'].includes(r.id) ? Math.max(0, r.facts.agentCalls - 1) : 0 : r.reference === 'reject' && r.dispatchLimit === 1 ? Math.max(0, r.dispatches - 1) : 0), 0) });
 const rawPaths = ['build.log', 'ui-root-diagnostic.log', 'server-regression.log', 'ui-regression.log', 'original/results.json', 'original/report.md', 'adversarial/comparison.json', 'adversarial/comparison.md', 'durability/comparison.json', 'durability/report.md', 'forged-receipt.json', 'core-tests.log', 'development-tests.log', 'exit-codes.json'];
 const artifacts = rawPaths.filter(p => existsSync(join(input,p))).map(path => ({ path: relative(root, join(input,path)).replaceAll('\\','/'), sha256: sha256(readFileSync(join(input,path))) }));
-const parseTests = path => { const log = readFileSync(join(input,path),'utf8'); const pick = label => { const m = log.match(new RegExp(`(?:ℹ|#) ${label} (\\d+)`)); return m ? Number(m[1]) : null; }; return {tests:pick('tests'),passed:pick('pass'),failed:pick('fail'),skipped:pick('skipped')}; };
+const readTestLog = path => {
+  const bytes = readFileSync(join(input, path));
+  const encoding = bytes[0] === 255 && bytes[1] === 254
+    ? 'utf16le'
+    : 'utf8';
+  return bytes.toString(encoding)
+    .replace(/^\uFEFF/, '')
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
+};
+const parseTests = path => {
+  const log = readTestLog(path);
+  const pick = label => {
+    const matches = [...log.matchAll(new RegExp(
+      '^\\s*[^\\r\\n]*?\\b' + label + '\\s+(\\d+)\\s*$',
+      'gm'
+    ))];
+    if (!matches.length) {
+      throw new Error(`Missing ${label} count in ${path}`);
+    }
+    return Number(matches.at(-1)[1]);
+  };
+  const counts = {
+    tests: pick('tests'),
+    passed: pick('pass'),
+    failed: pick('fail'),
+    skipped: pick('skipped')
+  };
+  const cancelled = pick('cancelled');
+  const todo = pick('todo');
+  if (counts.tests !== counts.passed + counts.failed +
+      counts.skipped + cancelled + todo) {
+    throw new Error(`Inconsistent test totals in ${path}`);
+  }
+  return counts;
+};
+const parseUiTests = path => {
+  const log = readTestLog(path);
+  const matches = [...log.matchAll(
+    /^\s*Tests\s+(\d+)\s+passed\s+\((\d+)\)\s*$/gm
+  )];
+  if (matches.length !== 1 || matches[0][1] !== matches[0][2]) {
+    throw new Error(`Missing or inconsistent UI summary in ${path}`);
+  }
+  return { passed: Number(matches[0][1]), log: path };
+};
 const median = values => { if (!values.length) return null; const a = [...values].sort((x,y)=>x-y); const i = Math.floor(a.length/2); return a.length%2 ? a[i] : (a[i-1]+a[i])/2; };
 const numericSummary = values => ({ samples: values.length, min: values.length ? Math.min(...values) : null, median: median(values), max: values.length ? Math.max(...values) : null, sum: values.length ? values.reduce((a,b)=>a+b,0) : null });
 for (const p of profiles) p.durationMs = { ...numericSummary(p.rows.flatMap(r => typeof r.durationMs === 'number' ? [r.durationMs] : [])), scope: p.id === 'original-current' ? 'Worker fixture duration excludes process startup; sums are not whole-command duration' : 'Scenario duration includes the overhead specified by the individual profile' };
@@ -83,7 +127,7 @@ const results = { schemaVersion: 1, audit: 'THALA pre-release reliability assess
     durableInterruptedRequiresReconciliation: profiles[3].rows.filter(r=>r.id.startsWith('interrupted-')).length,
     externalOutcomeUnknown: 'Six interrupted durable trials are correctly rejected for recovery, but the real-world outcome would remain ambiguous. No external system was contacted.',
     hostileCodeIsolation: 'unavailable; not validated', novelWaveLabExecution: 'blocked', liveProviderQuality: 'unmeasured' },
-  regressions: { core: parseTests('core-tests.log'), developmentAndSimulatedBoundary: parseTests('development-tests.log'), server: existsSync(join(input,'server-regression.log')) ? parseTests('server-regression.log') : null, ui: existsSync(join(input,'ui-regression.log')) ? (()=>{const t=readFileSync(join(input,'ui-regression.log'),'utf8');const m=t.match(/Tests\s+(\d+) passed/);return {passed:m?Number(m[1]):null,log:'ui-regression.log'};})() : null },
+  regressions: { core: parseTests('core-tests.log'), developmentAndSimulatedBoundary: parseTests('development-tests.log'), server: existsSync(join(input,'server-regression.log')) ? parseTests('server-regression.log') : null, ui: existsSync(join(input,'ui-regression.log')) ? parseUiTests('ui-regression.log') : null },
   resources: { original: {summary:resourceSummary,limitation:'Per-trial worker elapsed/CPU/RSS measurements retained; RSS sums have no simultaneous-memory interpretation; not a controlled comparison or leak test.'}, hardening: adversarial.additionalResourceMetrics, durability: durability.resourceMetrics,
     forgedReceipt: forged.resources, unavailableMetrics: 'Token/GPU/energy/network meters and uninstrumented child/shared-process resources are null, not zero.' }, exitCodes: exits, artifacts };
 mkdirSync(resolve(output,'..'),{recursive:true});
