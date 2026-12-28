@@ -210,7 +210,7 @@ export type TaskResult = (
   | { readonly taskId: string; readonly agentId: string; readonly status: 'failed'; readonly failureKind: 'handoff'; readonly sourceTaskId: string; readonly verification: Verification; readonly error: string }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'cancelled' | 'timed_out'; readonly scope: Interruption['scope']; readonly reason: string; readonly stage: 'execution' | 'verification'; readonly output?: string; readonly verification?: Verification }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'skipped'; readonly reason: string }
-  ) & { readonly execution?: ExecutionMetadata; readonly usage?: TokenUsage; readonly handoffVerification?: Verification; readonly taskExecutionId?: string; readonly attemptId?: string; readonly logicalOperationId?: string };
+  ) & { readonly execution?: ExecutionMetadata; readonly usage?: TokenUsage; readonly handoffVerification?: Verification; readonly taskExecutionId?: string; readonly attemptId?: string; readonly logicalOperationId?: string; readonly operationBlocked?: 'duplicate_operation' | 'reconciliation_required' };
 
 export interface ExecutionResult {
   readonly runId: string;

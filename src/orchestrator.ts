@@ -9,6 +9,7 @@ import { checkedAgentResult } from './agent-result.js';
 import { TaskPolicies } from './task-policy.js';
 import type { ExecutionEvent, ExecutionHooks, ExecutionLogger, ExecutionMetadata, ExecutionResult, OrchestrationPolicy, RunOptions, TaskResult, TaskSpec, TokenUsage, Verification } from './types.js';
 
+export class ExecutionStorageError extends Error {}
 function requireSynchronousStorage(action: () => void): void {
   const returned: unknown = action();
   if (returned !== undefined) {
@@ -65,7 +66,7 @@ export class SequentialOrchestrator {
     let storageFailed = false;
     const persist = (kind: string, identity: ExecutionIdentity, payload: unknown): void => {
       try { if (this.persistence) requireSynchronousStorage(() => this.persistence!.history.record(kind, identity, payload)); }
-      catch { storageFailed = true; throw new Error('Required execution history storage failed; dispatch and handoff blocked'); }
+      catch { storageFailed = true; throw new ExecutionStorageError('Required execution history storage failed; dispatch and handoff blocked'); }
     };
     const emit = (event: Omit<ExecutionEvent, 'timestamp' | 'runId'>): void => {
       persist('execution.event', { runId }, event);
@@ -120,7 +121,7 @@ export class SequentialOrchestrator {
             if (operation && this.persistence) {
               const fingerprint = createHash('sha256').update(JSON.stringify({ task, requirements, handoff: handoff ?? null })).digest('hex');
               try { requireSynchronousStorage(() => this.persistence!.history.reserve(durableIdentity, operation, fingerprint)); }
-              catch (error) { if (error instanceof OperationBlockedError) { persist('operation.blocked', durableIdentity, { code: error.code }); throw error; } storageFailed = true; throw new Error('Required operation reservation storage failed'); }
+              catch (error) { if (error instanceof OperationBlockedError) { persist('operation.blocked', durableIdentity, { code: error.code }); throw error; } storageFailed = true; throw new ExecutionStorageError('Required operation reservation storage failed'); }
             }
             control.throwIfStopped();
             persist('task.dispatch', durableIdentity, { taskId: task.id, agentId: task.agentId, repeatability: operation?.repeatability ?? 'uncontrolled' });
@@ -152,6 +153,8 @@ export class SequentialOrchestrator {
                 reason: `${error.execution.kind === 'http' ? 'HTTP' : 'Subprocess'} ${error.execution.status}` };
             } else if (handoffFailure) {
               result = { ...identity, status: 'failed', failureKind: 'handoff', sourceTaskId: task.handoffFrom!, verification: handoffFailure, error: 'Handoff contract failed or requires human review' };
+            } else if (error instanceof OperationBlockedError) {
+              result = { ...identity, status: 'failed', failureKind: 'execution', operationBlocked: error.code, error: error.message };
             } else if (stage === 'execution') {
               result = { ...identity, status: 'failed', failureKind: 'execution', error: error instanceof Error ? error.message : String(error) };
             } else {
