@@ -102,3 +102,7 @@ test('an expired but otherwise valid observation is indeterminate, never counted
 test('replacing an approved evidence root cannot reuse its path approval',async t=>{
  const f=fixture(t),engine=f.engine(fileConfig(f));renameSync(f.root,join(f.base,'previous'));mkdirSync(f.root);writeFileSync(join(f.root,'state.txt'),'RECORDED');assert.equal((await engine.run(f.plan)).status,'review_required');assert.equal(f.calls(),0);
 });
+
+test('core closure without the independent profile outcome is ambiguous on restart',async t=>{
+ let path='';const f=fixture(t,async()=>{writeFileSync(path,'RECORDED');return '25';});path=join(f.root,'state.txt');const config=fileConfig(f,{freshness:'changed-after-dispatch'},true);const result=await f.engine(config).run(f.plan);assert.equal(result.status,'verified');const store=new LocalExecutionHistory(f.history);assert.equal(store.inspectOperation('fixture/artifact').state,'recorded_success');const receipt=store.readRecords().find(r=>r.kind==='verified.outcome')!;rmSync(join(f.history,'records',receipt.id+'.json'));assert.equal(new LocalExecutionHistory(f.history).inspectOperation('fixture/artifact').state,'reconciliation_required');assert.equal((await f.engine(config).run(f.plan)).status,'review_required');assert.equal(f.calls(),1);
+});

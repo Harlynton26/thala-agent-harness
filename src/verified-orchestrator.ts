@@ -112,7 +112,7 @@ export class VerifiedOrchestrator {
     contexts.set(task.id,{context,candidate:normalized.text}); return normalized.execution || normalized.usage ? normalized as AgentResponse : normalized.text;
    }}); }
    const host = { requireTaskPolicies:true,tasks:this.tasks.map(({agentId:_agent,...task})=>({...task,requireDeterministic:true})) };
-   const engine = new SequentialOrchestrator(registry,{log:event=>{runId=event.runId;started=true;if(event.type==='task.verified')validate(evidence.filter(r=>r.validity==='run'||r.taskId===event.taskId));this.logger.log(event);}},verifier,host,{history,operations:Object.fromEntries(this.tasks.map(t=>[t.taskId,t.operation]))},{beforeTask:async task=>{
+   const engine = new SequentialOrchestrator(registry,{log:event=>{runId=event.runId;started=true;if(event.type==='run.started')history!.record('verified.required',{runId},{policySha256:this.policySha256});if(event.type==='task.verified')validate(evidence.filter(r=>r.validity==='run'||r.taskId===event.taskId));this.logger.log(event);}},verifier,host,{history,operations:Object.fromEntries(this.tasks.map(t=>[t.taskId,t.operation]))},{beforeTask:async task=>{
     validate(evidence.filter(r=>r.validity==='run'));
     for(const c of this.tasks.find(t=>t.taskId===task.id)!.acceptanceCriteria)if(c.observationId)try{baseline.set(`${task.id}/${c.observationId}`,this.readers.get(c.observationId)!.capture());}catch{issue='Evidence source is inaccessible before dispatch';throw new Error(issue);}
    }});

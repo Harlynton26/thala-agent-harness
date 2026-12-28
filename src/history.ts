@@ -150,7 +150,18 @@ export class LocalExecutionHistory implements ExecutionHistory {
     const success = records.some(item => item.kind === 'task.outcome' && (item.payload as { status?: unknown })?.status === 'succeeded');
     const revoked = records.some(item => item.kind === 'task.acceptance_revoked') || allRecords.some(item => item.identity.runId === reservation.identity.runId && item.kind === 'run.acceptance_revoked');
     const runSettled = allRecords.some(item => item.identity.runId === reservation.identity.runId && item.kind === 'run.closed');
-    return { reservation, records, state: success && !revoked && runSettled ? 'recorded_success' : 'reconciliation_required' };
+    const required = allRecords.find(item => item.identity.runId === reservation.identity.runId && item.kind === 'verified.required');
+    const policy = (required?.payload as { policySha256?: unknown } | undefined)?.policySha256;
+    const independentlyClosed = !required || typeof policy === 'string' && /^[a-f0-9]{64}$/.test(policy) && allRecords.some(item => {
+      if (item.identity.runId !== reservation.identity.runId || item.kind !== 'verified.outcome') return false;
+      const outcome = item.payload as { status?: unknown; policySha256?: unknown; evidence?: unknown };
+      return outcome.status === 'verified' && outcome.policySha256 === policy && Array.isArray(outcome.evidence) && outcome.evidence.some((value: unknown) => {
+        if (!value || typeof value !== 'object') return false;
+        const receipt = value as { runId?: unknown; attemptId?: unknown; taskExecutionId?: unknown; policySha256?: unknown };
+        return receipt.runId === reservation.identity.runId && receipt.attemptId === reservation.identity.attemptId && receipt.taskExecutionId === reservation.identity.taskExecutionId && receipt.policySha256 === policy;
+      });
+    });
+    return { reservation, records, state: success && !revoked && runSettled && independentlyClosed ? 'recorded_success' : 'reconciliation_required' };
   }
   reconcile(logicalOperationId: string, decision: 'confirmed-applied' | 'confirmed-not-applied' | 'unknown', evidence: string): void {
     if (!['confirmed-applied', 'confirmed-not-applied', 'unknown'].includes(decision) || typeof evidence !== 'string' || evidence.trim().length < 8) throw new Error('Explicit reconciliation decision and evidence required');
