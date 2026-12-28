@@ -58,6 +58,8 @@ test/                   Core and adapter regression tests
 docs/                   Architecture, setup, findings and security boundaries
 ```
 
+For completion requiring mandatory host authority, use the explicit [verified-execution profile](docs/verified-execution.md). It binds independently read file-state evidence to exact attempts and requires durable operation safeguards. The legacy engine remains a criterion-contract API; its success is not general semantic proof. [Separate supported-profile benchmarks](docs/supported-reliability-profile.md) retain indeterminate and blocked-valid results instead of claiming an all-green score.
+
 See [architecture](docs/architecture.md), [adapter/Agent Room configuration](docs/agent-room.md), [portable definitions](docs/agent-definitions.md), [execution reliability](docs/reliability.md) and [durable history](docs/execution-history.md). Functional acceptance must be established independently of imported agent criteria and agent-authored tests.
 
 ## Validation and offline demonstrations

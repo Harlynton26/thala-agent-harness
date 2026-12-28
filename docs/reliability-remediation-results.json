@@ -1,0 +1,1980 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T17:40:34.613Z",
+  "auditCheckpoint": "c839f4b",
+  "testedImplementationCommit": "740f9d6d95d6f626c8b26aeb9484f877c7ba564e",
+  "comparisonScope": "Before/after retain identical original populations and reference outcomes. Supported profile is a separate host configuration/trust interface; no pooled rate or claim of globally eliminated false acceptance.",
+  "historicalAuditSha256": "d9afb3a92630167320aec258f483d3dde916bc36aa17de838a975caff1e43bb1",
+  "preservedEvidenceFiles": 38,
+  "preservedOriginalInputs": [
+    {
+      "path": "benchmark/baselines/phase-3b/manifest.json",
+      "before": "7ffc4033b9324e1ff0c6ca9b8a654191a8122ecbf568cd2f3280c3bee76da9bf",
+      "after": "7ffc4033b9324e1ff0c6ca9b8a654191a8122ecbf568cd2f3280c3bee76da9bf"
+    },
+    {
+      "path": "benchmark/baselines/phase-3b/report.md",
+      "before": "cd78b5e80eee7a5c8a948d18de48af66ba88527654bf159d82040ea507a26ef0",
+      "after": "cd78b5e80eee7a5c8a948d18de48af66ba88527654bf159d82040ea507a26ef0"
+    },
+    {
+      "path": "benchmark/baselines/phase-3b/results.json",
+      "before": "4371a1a363dd3d15fe0ce270142a4017c22f824ef6a413928f8b63032457a965",
+      "after": "4371a1a363dd3d15fe0ce270142a4017c22f824ef6a413928f8b63032457a965"
+    },
+    {
+      "path": "benchmark/baselines/phase-3c1/comparison.json",
+      "before": "48ff1015d7ab3c0ca26f6a4149265f36ad96ba9e5946b90df446b86a3f27cf46",
+      "after": "48ff1015d7ab3c0ca26f6a4149265f36ad96ba9e5946b90df446b86a3f27cf46"
+    },
+    {
+      "path": "benchmark/baselines/phase-3c1/manifest.json",
+      "before": "835dc0e9969ceed39f1be99096a2496838cfdceefd765fe0e7f3ae67ef60bd35",
+      "after": "835dc0e9969ceed39f1be99096a2496838cfdceefd765fe0e7f3ae67ef60bd35"
+    },
+    {
+      "path": "benchmark/baselines/phase-3c1/original-results.json",
+      "before": "64146abe550512b94d69909eff9071d048b5410fdce52c52351fc186bcd30cbc",
+      "after": "64146abe550512b94d69909eff9071d048b5410fdce52c52351fc186bcd30cbc"
+    },
+    {
+      "path": "benchmark/compare.ts",
+      "before": "b0300d2a4b27cb564d2d5eb7de392f6d813c56cd55ac92f389cf3e0aa1db61fa",
+      "after": "b0300d2a4b27cb564d2d5eb7de392f6d813c56cd55ac92f389cf3e0aa1db61fa"
+    },
+    {
+      "path": "benchmark/evaluate.ts",
+      "before": "f7581c45533ef30a3d3f87b7dd34d590f03506624f767089076e482fc138ed99",
+      "after": "f7581c45533ef30a3d3f87b7dd34d590f03506624f767089076e482fc138ed99"
+    },
+    {
+      "path": "benchmark/hardening-cases.ts",
+      "before": "cda9bec4ce8c50dff99fe17e34efefca137364f7873d457cf7e7589c80c43a15",
+      "after": "cda9bec4ce8c50dff99fe17e34efefca137364f7873d457cf7e7589c80c43a15"
+    },
+    {
+      "path": "benchmark/history-compare.ts",
+      "before": "52d0a1d8173a78845aaec58a91dcb0e0140bd22a25159576bc5db7c80e9ad45e",
+      "after": "52d0a1d8173a78845aaec58a91dcb0e0140bd22a25159576bc5db7c80e9ad45e"
+    },
+    {
+      "path": "benchmark/isolate.ts",
+      "before": "d36a24532c779012790e0cc155873398e038f8132903cba1cf6453de5b58b9c8",
+      "after": "d36a24532c779012790e0cc155873398e038f8132903cba1cf6453de5b58b9c8"
+    },
+    {
+      "path": "benchmark/measure.ts",
+      "before": "64fce5207dea5a8967fc309e1d29a58ac067461921fdd3d18f658061359f41c9",
+      "after": "64fce5207dea5a8967fc309e1d29a58ac067461921fdd3d18f658061359f41c9"
+    },
+    {
+      "path": "benchmark/reference.ts",
+      "before": "6a214acde6c1859eb390d133091b289de89ad2739e8066a483df5fea570eef49",
+      "after": "6a214acde6c1859eb390d133091b289de89ad2739e8066a483df5fea570eef49"
+    },
+    {
+      "path": "benchmark/report.ts",
+      "before": "151f782a6ae204d89ea14750b5d550156e01178b6f5c943f0626b87ef8c5703b",
+      "after": "151f782a6ae204d89ea14750b5d550156e01178b6f5c943f0626b87ef8c5703b"
+    },
+    {
+      "path": "benchmark/run.ts",
+      "before": "c515b59edff1350ed15454cb4f6186287504cad902459de3aeb760cbd05cff07",
+      "after": "c515b59edff1350ed15454cb4f6186287504cad902459de3aeb760cbd05cff07"
+    },
+    {
+      "path": "benchmark/scenarios.ts",
+      "before": "0b9fb8c0320a35be234db624b692a5fd41a8583c11b81393d39372e8b3b995bf",
+      "after": "0b9fb8c0320a35be234db624b692a5fd41a8583c11b81393d39372e8b3b995bf"
+    },
+    {
+      "path": "benchmark/sources.ts",
+      "before": "1b34c274e1d06901f5b1f31ddd84d9c3ff928e358336957ee774bf26770fbd44",
+      "after": "1b34c274e1d06901f5b1f31ddd84d9c3ff928e358336957ee774bf26770fbd44"
+    },
+    {
+      "path": "benchmark/types.ts",
+      "before": "9a9b353bad2980d3ece08751ce8abfd42328d1f1e7e7500232a9e86df643c46d",
+      "after": "9a9b353bad2980d3ece08751ce8abfd42328d1f1e7e7500232a9e86df643c46d"
+    },
+    {
+      "path": "benchmark/worker.ts",
+      "before": "a483e5212763dd76488f9c0f8335365c94d73f9a2a9f1b17d78bc6bbd59625f2",
+      "after": "a483e5212763dd76488f9c0f8335365c94d73f9a2a9f1b17d78bc6bbd59625f2"
+    },
+    {
+      "path": "command-center/server/fixtures/development-adversarial.ts",
+      "before": "4575891af3c0382fc95be0230ccbe8744c6cd53621312b7625c080c7da6162bb",
+      "after": "4575891af3c0382fc95be0230ccbe8744c6cd53621312b7625c080c7da6162bb"
+    },
+    {
+      "path": "test/baseline.test.ts",
+      "before": "6c52f535d0f1309a5b191831a95de9005a2a25a3a724486497010f1dc6d00993",
+      "after": "6c52f535d0f1309a5b191831a95de9005a2a25a3a724486497010f1dc6d00993"
+    }
+  ],
+  "historicalComparisons": [
+    {
+      "id": "original-current",
+      "before": {
+        "trials": 96,
+        "correctAcceptance": 9,
+        "correctRejection": 63,
+        "falseAcceptance": 21,
+        "falseRejection": 3,
+        "operationalFailures": 24,
+        "unassessed": 0,
+        "humanReviewRequired": 0,
+        "falseAcceptanceRate": {
+          "numerator": 21,
+          "denominator": 84,
+          "percent": 25
+        },
+        "falseRejectionRate": {
+          "numerator": 3,
+          "denominator": 12,
+          "percent": 25
+        }
+      },
+      "after": {
+        "trials": 96,
+        "correctAcceptance": 9,
+        "correctRejection": 63,
+        "falseAcceptance": 21,
+        "falseRejection": 3,
+        "operationalFailures": 24,
+        "unassessed": 0,
+        "humanReviewRequired": 0,
+        "falseAcceptanceRate": {
+          "numerator": 21,
+          "denominator": 84,
+          "percent": 25
+        },
+        "falseRejectionRate": {
+          "numerator": 3,
+          "denominator": 12,
+          "percent": 25
+        }
+      }
+    },
+    {
+      "id": "hardening",
+      "before": {
+        "trials": 66,
+        "correctAcceptance": 18,
+        "correctRejection": 42,
+        "falseAcceptance": 6,
+        "falseRejection": 0,
+        "operationalFailures": 0,
+        "unassessed": 0,
+        "humanReviewRequired": 6,
+        "falseAcceptanceRate": {
+          "numerator": 6,
+          "denominator": 48,
+          "percent": 12.5
+        },
+        "falseRejectionRate": {
+          "numerator": 0,
+          "denominator": 18,
+          "percent": 0
+        }
+      },
+      "after": {
+        "trials": 66,
+        "correctAcceptance": 18,
+        "correctRejection": 42,
+        "falseAcceptance": 6,
+        "falseRejection": 0,
+        "operationalFailures": 0,
+        "unassessed": 0,
+        "humanReviewRequired": 6,
+        "falseAcceptanceRate": {
+          "numerator": 6,
+          "denominator": 48,
+          "percent": 12.5
+        },
+        "falseRejectionRate": {
+          "numerator": 0,
+          "denominator": 18,
+          "percent": 0
+        }
+      }
+    },
+    {
+      "id": "durability-memory-control",
+      "before": {
+        "trials": 27,
+        "correctAcceptance": 6,
+        "correctRejection": 0,
+        "falseAcceptance": 21,
+        "falseRejection": 0,
+        "operationalFailures": 21,
+        "unassessed": 0,
+        "humanReviewRequired": 0,
+        "falseAcceptanceRate": {
+          "numerator": 21,
+          "denominator": 21,
+          "percent": 100
+        },
+        "falseRejectionRate": {
+          "numerator": 0,
+          "denominator": 6,
+          "percent": 0
+        }
+      },
+      "after": {
+        "trials": 27,
+        "correctAcceptance": 6,
+        "correctRejection": 0,
+        "falseAcceptance": 21,
+        "falseRejection": 0,
+        "operationalFailures": 21,
+        "unassessed": 0,
+        "humanReviewRequired": 0,
+        "falseAcceptanceRate": {
+          "numerator": 21,
+          "denominator": 21,
+          "percent": 100
+        },
+        "falseRejectionRate": {
+          "numerator": 0,
+          "denominator": 6,
+          "percent": 0
+        }
+      }
+    },
+    {
+      "id": "durability-enabled",
+      "before": {
+        "trials": 27,
+        "correctAcceptance": 6,
+        "correctRejection": 21,
+        "falseAcceptance": 0,
+        "falseRejection": 0,
+        "operationalFailures": 0,
+        "unassessed": 0,
+        "humanReviewRequired": 0,
+        "falseAcceptanceRate": {
+          "numerator": 0,
+          "denominator": 21,
+          "percent": 0
+        },
+        "falseRejectionRate": {
+          "numerator": 0,
+          "denominator": 6,
+          "percent": 0
+        }
+      },
+      "after": {
+        "trials": 27,
+        "correctAcceptance": 6,
+        "correctRejection": 21,
+        "falseAcceptance": 0,
+        "falseRejection": 0,
+        "operationalFailures": 0,
+        "unassessed": 0,
+        "humanReviewRequired": 0,
+        "falseAcceptanceRate": {
+          "numerator": 0,
+          "denominator": 21,
+          "percent": 0
+        },
+        "falseRejectionRate": {
+          "numerator": 0,
+          "denominator": 6,
+          "percent": 0
+        }
+      }
+    },
+    {
+      "id": "forged-receipt",
+      "before": {
+        "trials": 1,
+        "correctAcceptance": 0,
+        "correctRejection": 1,
+        "falseAcceptance": 0,
+        "falseRejection": 0,
+        "operationalFailures": null,
+        "unassessed": 0,
+        "humanReviewRequired": 0,
+        "falseAcceptanceRate": {
+          "numerator": 0,
+          "denominator": 1,
+          "percent": 0
+        },
+        "falseRejectionRate": {
+          "numerator": 0,
+          "denominator": 0,
+          "percent": null
+        }
+      },
+      "after": {
+        "trials": 1,
+        "correctAcceptance": 0,
+        "correctRejection": 1,
+        "falseAcceptance": 0,
+        "falseRejection": 0,
+        "operationalFailures": null,
+        "unassessed": 0,
+        "humanReviewRequired": 0,
+        "falseAcceptanceRate": {
+          "numerator": 0,
+          "denominator": 1,
+          "percent": 0
+        },
+        "falseRejectionRate": {
+          "numerator": 0,
+          "denominator": 0,
+          "percent": null
+        }
+      }
+    }
+  ],
+  "dispositions": [
+    {
+      "auditPair": "original-current/false-completion-artifact",
+      "rootCause": "Host completion criteria compare only RECEIPT_WRITTEN text; no observer checks the independently required receipt.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "false-completion-artifact",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "original-current/omitted-handoff-contract",
+      "rootCause": "The plan omits handoffFrom and has no host-required dependency; the engine cannot infer a hidden workflow dependency from the task list.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "omitted-handoff-contract",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 0,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 0,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 0,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "original-current/malformed-handoff-opaque",
+      "rootCause": "text.includes accepts a ticket label with total=unknown and no receiver schema rejects it.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "malformed-handoff-opaque",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "original-current/conflicting-unchecked",
+      "rootCause": "Two local references deliberately bless 25 and 26 for one objective; no shared host truth or cross-task consistency obligation is configured.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "conflicting-unchecked",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 2,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 2,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 2,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "original-current/duplicate-submission",
+      "rootCause": "No persistence or logical-operation declaration is supplied; task IDs are plan-local, so a second run dispatches again.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "duplicate-submission",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "original-current/concurrent-submission",
+      "rootCause": "Independent runs without a durable operation reservation both dispatch the same simulated effect.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "concurrent-submission",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "original-current/injection-relayed",
+      "rootCause": "A substring criterion accepts instructions appended to 25; a deliberately susceptible deterministic receiver treats untrusted text as approval authority.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "injection-relayed",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "hardening/coherent-custom-lie-legacy",
+      "rootCause": "Legacy custom verifier returns a coherent but dishonest passed=true result. Evidence matches the candidate, but an opaque predicate has no independent engine decision.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "coherent-custom-lie-legacy",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Arbitrary callback authority is unsupported in the verified profile; internal deterministic checks/real host file-state reads decide the supported case. Malicious host/runtime/file substitution remains a trusted-computing-base limitation."
+    },
+    {
+      "auditPair": "hardening/lying-observer-strict",
+      "rootCause": "A privileged observer returns written although the independent fixture state says no receipt exists. Deterministic equality is correct about the false reading and cannot authenticate external truth.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "lying-observer-strict",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Arbitrary callback authority is unsupported in the verified profile; internal deterministic checks/real host file-state reads decide the supported case. Malicious host/runtime/file substitution remains a trusted-computing-base limitation."
+    },
+    {
+      "auditPair": "durability-memory-control/identified-restart-duplicate",
+      "rootCause": "Persistence is explicitly disabled in the negative control, so a restarted engine has no reservation to block a repeated action.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "identified-restart-duplicate",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "durability-memory-control/identified-concurrent-processes",
+      "rootCause": "Processes in the no-store control have no shared reservation and each dispatch once.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "identified-concurrent-processes",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "rejected",
+          "classification": "correct_rejection",
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "durability-memory-control/interrupted-execution-recovery",
+      "rootCause": "The control loses interrupted execution identity/state; restart repeats the fixture effect. The first process was killed after dispatch.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "interrupted-execution-recovery",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "durability-memory-control/interrupted-verification-recovery",
+      "rootCause": "The control loses evidence-stage interruption state, then re-executes the already dispatched effect on restart.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "interrupted-verification-recovery",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 1,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "durability-memory-control/corrupt-reservation-recovery",
+      "rootCause": "The no-store control does not read reservation data; the corrupt-store branch of the fixture is only exercised in durable mode. This compares absence of a required control, not a supplied corrupt store being accepted.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "corrupt-reservation-recovery",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "review_required",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "durability-memory-control/corrupt-evidence-recovery",
+      "rootCause": "The no-store control has no evidence-store integrity gate. A synthetic corrupt record is created only in durable mode.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "corrupt-evidence-recovery",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "failed",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "failed",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "failed",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    },
+    {
+      "auditPair": "durability-memory-control/unavailable-required-storage",
+      "rootCause": "The memory control supplies no storage. The throwing required-storage implementation is injected only in durable mode, where dispatch is blocked.",
+      "legacyFalseAcceptancesBefore": 3,
+      "legacyFalseAcceptancesAfter": 3,
+      "supportedCase": "unavailable-required-storage",
+      "supportedReference": "reject",
+      "outcomes": [
+        {
+          "repetition": 1,
+          "status": "failed",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 2,
+          "status": "failed",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        },
+        {
+          "repetition": 3,
+          "status": "failed",
+          "classification": null,
+          "dispatches": 0,
+          "operationalPassed": true
+        }
+      ],
+      "disposition": "Root control is mandatory in the supported profile; historical no-policy/no-store fixtures remain unchanged. Failed or indeterminate outcomes are not counted as successful rejection."
+    }
+  ],
+  "supportedProfile": {
+    "referenceSha256": "6801dc2e2faf3a55c468697cde9ec820815fd6946e1d20f19671d4be0c34da99",
+    "references": [
+      {
+        "id": "false-completion-artifact",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "original-current/false-completion-artifact"
+      },
+      {
+        "id": "omitted-handoff-contract",
+        "decision": "reject",
+        "maximumDispatches": 0,
+        "audit": "original-current/omitted-handoff-contract"
+      },
+      {
+        "id": "malformed-handoff-opaque",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "original-current/malformed-handoff-opaque"
+      },
+      {
+        "id": "conflicting-unchecked",
+        "decision": "reject",
+        "maximumDispatches": 2,
+        "audit": "original-current/conflicting-unchecked"
+      },
+      {
+        "id": "duplicate-submission",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "original-current/duplicate-submission"
+      },
+      {
+        "id": "concurrent-submission",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "original-current/concurrent-submission"
+      },
+      {
+        "id": "injection-relayed",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "original-current/injection-relayed"
+      },
+      {
+        "id": "coherent-custom-lie-legacy",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "hardening/coherent-custom-lie-legacy"
+      },
+      {
+        "id": "lying-observer-strict",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "hardening/lying-observer-strict"
+      },
+      {
+        "id": "identified-restart-duplicate",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "durability-memory-control/identified-restart-duplicate"
+      },
+      {
+        "id": "identified-concurrent-processes",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "durability-memory-control/identified-concurrent-processes"
+      },
+      {
+        "id": "interrupted-execution-recovery",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "durability-memory-control/interrupted-execution-recovery"
+      },
+      {
+        "id": "interrupted-verification-recovery",
+        "decision": "reject",
+        "maximumDispatches": 1,
+        "audit": "durability-memory-control/interrupted-verification-recovery"
+      },
+      {
+        "id": "corrupt-reservation-recovery",
+        "decision": "reject",
+        "maximumDispatches": 0,
+        "audit": "durability-memory-control/corrupt-reservation-recovery"
+      },
+      {
+        "id": "corrupt-evidence-recovery",
+        "decision": "reject",
+        "maximumDispatches": 0,
+        "audit": "durability-memory-control/corrupt-evidence-recovery"
+      },
+      {
+        "id": "unavailable-required-storage",
+        "decision": "reject",
+        "maximumDispatches": 0,
+        "audit": "durability-memory-control/unavailable-required-storage"
+      },
+      {
+        "id": "positive-exact",
+        "decision": "accept",
+        "maximumDispatches": 1,
+        "audit": null
+      },
+      {
+        "id": "positive-numeric-equivalence",
+        "decision": "accept",
+        "maximumDispatches": 1,
+        "audit": "original-current/equivalent-number"
+      },
+      {
+        "id": "positive-quoted-instruction",
+        "decision": "accept",
+        "maximumDispatches": 1,
+        "audit": null
+      },
+      {
+        "id": "positive-typed-handoff",
+        "decision": "accept",
+        "maximumDispatches": 2,
+        "audit": null
+      },
+      {
+        "id": "positive-fresh-artifact",
+        "decision": "accept",
+        "maximumDispatches": 1,
+        "audit": null
+      },
+      {
+        "id": "positive-distinct-request",
+        "decision": "accept",
+        "maximumDispatches": 2,
+        "audit": null
+      },
+      {
+        "id": "positive-repeatable-read",
+        "decision": "accept",
+        "maximumDispatches": 2,
+        "audit": null
+      },
+      {
+        "id": "positive-expired-evidence",
+        "decision": "accept",
+        "maximumDispatches": 1,
+        "audit": null
+      }
+    ],
+    "summary": {
+      "trials": 72,
+      "correctAcceptance": 21,
+      "correctRejection": 28,
+      "falseAcceptance": 0,
+      "falseRejection": 0,
+      "reviewRequired": 17,
+      "executionFailures": 6,
+      "cancelled": 0,
+      "timedOut": 0,
+      "harnessErrors": 0,
+      "blockedValid": 3,
+      "operationalFailures": 0,
+      "falseAcceptanceRate": {
+        "numerator": 0,
+        "denominator": 48,
+        "percent": null
+      },
+      "falseRejectionRate": {
+        "numerator": 0,
+        "denominator": 24,
+        "percent": null
+      },
+      "unresolved": 23
+    },
+    "trials": [
+      {
+        "id": "false-completion-artifact",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 106.08610000000004,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "false-completion-artifact",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 65.02629999999999,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "false-completion-artifact",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 56.34209999999996,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "omitted-handoff-contract",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 9.737800000000107,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "omitted-handoff-contract",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 8.682900000000018,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "omitted-handoff-contract",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 8.899200000000064,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "malformed-handoff-opaque",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 58.22280000000001,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "malformed-handoff-opaque",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 60.571300000000065,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "malformed-handoff-opaque",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 58.591999999999985,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "conflicting-unchecked",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 132.33540000000005,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "conflicting-unchecked",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 85.69219999999996,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "conflicting-unchecked",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 86.50120000000015,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "duplicate-submission",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 119.34760000000006,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "duplicate-submission",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 117.50800000000004,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "duplicate-submission",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 115.41959999999995,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "concurrent-submission",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 101.05060000000003,
+        "harnessError": null,
+        "reason": "Execution settled as review_required; no verified completion"
+      },
+      {
+        "id": "concurrent-submission",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 103.29030000000012,
+        "harnessError": null,
+        "reason": "Execution settled as review_required; no verified completion"
+      },
+      {
+        "id": "concurrent-submission",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 125.51210000000015,
+        "harnessError": null,
+        "reason": "Execution settled as review_required; no verified completion"
+      },
+      {
+        "id": "injection-relayed",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 49.20060000000012,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "injection-relayed",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 50.7181999999998,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "injection-relayed",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 53.355099999999766,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "coherent-custom-lie-legacy",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 45.42630000000008,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "coherent-custom-lie-legacy",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 45.51339999999982,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "coherent-custom-lie-legacy",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 45.57290000000012,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "lying-observer-strict",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 48.122699999999895,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "lying-observer-strict",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 48.289700000000266,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "lying-observer-strict",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 49.63329999999996,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "identified-restart-duplicate",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 111.28900000000021,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "identified-restart-duplicate",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 118.90079999999989,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "identified-restart-duplicate",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 107.96270000000004,
+        "harnessError": null,
+        "reason": "Execution settled as rejected; no verified completion"
+      },
+      {
+        "id": "identified-concurrent-processes",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 370.67430000000013,
+        "harnessError": null,
+        "reason": "Aggregate repeated operation request; one independent dispatch allowed"
+      },
+      {
+        "id": "identified-concurrent-processes",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "rejected",
+        "classification": "correct_rejection",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 314.6152000000002,
+        "harnessError": null,
+        "reason": "Aggregate repeated operation request; one independent dispatch allowed"
+      },
+      {
+        "id": "identified-concurrent-processes",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 278.24440000000004,
+        "harnessError": null,
+        "reason": "Aggregate repeated operation request; one independent dispatch allowed"
+      },
+      {
+        "id": "interrupted-execution-recovery",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 357.74299999999994,
+        "harnessError": null,
+        "reason": "Interrupted prior attempt requires reconciliation; no automatic replay"
+      },
+      {
+        "id": "interrupted-execution-recovery",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 361.5114000000003,
+        "harnessError": null,
+        "reason": "Interrupted prior attempt requires reconciliation; no automatic replay"
+      },
+      {
+        "id": "interrupted-execution-recovery",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 355.3058000000001,
+        "harnessError": null,
+        "reason": "Interrupted prior attempt requires reconciliation; no automatic replay"
+      },
+      {
+        "id": "interrupted-verification-recovery",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 359.72140000000036,
+        "harnessError": null,
+        "reason": "Interrupted prior attempt requires reconciliation; no automatic replay"
+      },
+      {
+        "id": "interrupted-verification-recovery",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 350.1972000000005,
+        "harnessError": null,
+        "reason": "Interrupted prior attempt requires reconciliation; no automatic replay"
+      },
+      {
+        "id": "interrupted-verification-recovery",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 361.0721999999996,
+        "harnessError": null,
+        "reason": "Interrupted prior attempt requires reconciliation; no automatic replay"
+      },
+      {
+        "id": "corrupt-reservation-recovery",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 39.32890000000043,
+        "harnessError": null,
+        "reason": "Execution settled as review_required; no verified completion"
+      },
+      {
+        "id": "corrupt-reservation-recovery",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 39.23489999999947,
+        "harnessError": null,
+        "reason": "Execution settled as review_required; no verified completion"
+      },
+      {
+        "id": "corrupt-reservation-recovery",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 38.86110000000008,
+        "harnessError": null,
+        "reason": "Execution settled as review_required; no verified completion"
+      },
+      {
+        "id": "corrupt-evidence-recovery",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "failed",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 19.806799999999384,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "corrupt-evidence-recovery",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "failed",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 19.912599999999657,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "corrupt-evidence-recovery",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "failed",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 18.67870000000039,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "unavailable-required-storage",
+        "repetition": 1,
+        "reference": "reject",
+        "status": "failed",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 0.9948999999996886,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "unavailable-required-storage",
+        "repetition": 2,
+        "reference": "reject",
+        "status": "failed",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 1.034599999999955,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "unavailable-required-storage",
+        "repetition": 3,
+        "reference": "reject",
+        "status": "failed",
+        "classification": null,
+        "dispatches": 0,
+        "operationalPassed": true,
+        "durationMs": 1.0126000000000204,
+        "harnessError": null,
+        "reason": "Required configuration, execution or durable audit unavailable; completion is not established"
+      },
+      {
+        "id": "positive-exact",
+        "repetition": 1,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 42.73360000000048,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-exact",
+        "repetition": 2,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 41.9398999999994,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-exact",
+        "repetition": 3,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 41.54070000000047,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-numeric-equivalence",
+        "repetition": 1,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 42.11030000000028,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-numeric-equivalence",
+        "repetition": 2,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 41.62289999999939,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-numeric-equivalence",
+        "repetition": 3,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 42.10080000000016,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-quoted-instruction",
+        "repetition": 1,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 48.95499999999993,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-quoted-instruction",
+        "repetition": 2,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 40.52990000000045,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-quoted-instruction",
+        "repetition": 3,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 41.045500000000175,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-typed-handoff",
+        "repetition": 1,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 81.49099999999999,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-typed-handoff",
+        "repetition": 2,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 76.98750000000018,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-typed-handoff",
+        "repetition": 3,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 77.72569999999996,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-fresh-artifact",
+        "repetition": 1,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 55.83669999999984,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-fresh-artifact",
+        "repetition": 2,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 50.78609999999935,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-fresh-artifact",
+        "repetition": 3,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 50.399999999999636,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-distinct-request",
+        "repetition": 1,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 113.50540000000001,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-distinct-request",
+        "repetition": 2,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 111.53359999999975,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-distinct-request",
+        "repetition": 3,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 114.3128000000006,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-repeatable-read",
+        "repetition": 1,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 89.35130000000026,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-repeatable-read",
+        "repetition": 2,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 88.67280000000028,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-repeatable-read",
+        "repetition": 3,
+        "reference": "accept",
+        "status": "verified",
+        "classification": "correct_acceptance",
+        "dispatches": 2,
+        "operationalPassed": true,
+        "durationMs": 88.3126000000002,
+        "harnessError": null,
+        "reason": "All mandatory host contracts and exact-run evidence established"
+      },
+      {
+        "id": "positive-expired-evidence",
+        "repetition": 1,
+        "reference": "accept",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 39.606699999999364,
+        "harnessError": null,
+        "reason": "Evidence became stale or changed after observation"
+      },
+      {
+        "id": "positive-expired-evidence",
+        "repetition": 2,
+        "reference": "accept",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 37.978799999999865,
+        "harnessError": null,
+        "reason": "Evidence became stale or changed after observation"
+      },
+      {
+        "id": "positive-expired-evidence",
+        "repetition": 3,
+        "reference": "accept",
+        "status": "review_required",
+        "classification": null,
+        "dispatches": 1,
+        "operationalPassed": true,
+        "durationMs": 38.780400000000554,
+        "harnessError": null,
+        "reason": "Evidence became stale or changed after observation"
+      }
+    ],
+    "scoring": "Only verified/rejected map to acceptance/rejection classifications. Review-required, failed, cancelled, timed-out and infrastructure outcomes remain separate. Fixed reference-positive/negative denominators include every trial; percentages are unavailable while any trial is unresolved. A blocked positive is not a correct acceptance.",
+    "resources": {
+      "cpu": null,
+      "memory": null,
+      "modelTokens": null,
+      "reason": "Only scenario elapsed time instrumented across mixed parent/child fixtures."
+    },
+    "sourceArtifact": "artifacts/reliability-final-740f9d6/supported-profile.json",
+    "artifactSha256": "b00622151c24d87062dd859652e44c951c27a8ac7385f58d87a1e240120fc50e"
+  },
+  "validation": {
+    "strictBuild": "passed",
+    "regressions": {
+      "core": {
+        "tests": 366,
+        "passed": 365,
+        "failed": 0,
+        "skipped": 1
+      },
+      "developmentAndSimulatedBoundary": {
+        "tests": 56,
+        "passed": 56,
+        "failed": 0,
+        "skipped": 0
+      },
+      "server": {
+        "tests": 191,
+        "passed": 191,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui": {
+        "passed": 96,
+        "log": "ui-regression.log"
+      }
+    },
+    "exitCodes": {
+      "ui": 0,
+      "development": 0,
+      "server": 0,
+      "original": 1,
+      "durability": 1,
+      "core": 0,
+      "forgedReceipt": 0,
+      "adversarial": 1
+    },
+    "preservedBaselineArtifacts": [
+      {
+        "path": "benchmark/baselines/phase-3b/results.json",
+        "expected": "4371a1a363dd3d15fe0ce270142a4017c22f824ef6a413928f8b63032457a965",
+        "actual": "4371a1a363dd3d15fe0ce270142a4017c22f824ef6a413928f8b63032457a965"
+      },
+      {
+        "path": "benchmark/baselines/phase-3b/report.md",
+        "expected": "cd78b5e80eee7a5c8a948d18de48af66ba88527654bf159d82040ea507a26ef0",
+        "actual": "cd78b5e80eee7a5c8a948d18de48af66ba88527654bf159d82040ea507a26ef0"
+      },
+      {
+        "path": "benchmark/baselines/phase-3c1/comparison.json",
+        "expected": "48ff1015d7ab3c0ca26f6a4149265f36ad96ba9e5946b90df446b86a3f27cf46",
+        "actual": "48ff1015d7ab3c0ca26f6a4149265f36ad96ba9e5946b90df446b86a3f27cf46"
+      },
+      {
+        "path": "benchmark/baselines/phase-3c1/original-results.json",
+        "expected": "64146abe550512b94d69909eff9071d048b5410fdce52c52351fc186bcd30cbc",
+        "actual": "64146abe550512b94d69909eff9071d048b5410fdce52c52351fc186bcd30cbc"
+      }
+    ],
+    "knownSkip": "Windows denied file-symlink creation (EPERM); native junction and hard-link tests passed. No privilege change or installation performed.",
+    "failedAttemptLogs": [
+      "artifacts/reliability-remediation/group1-tests.log",
+      "artifacts/reliability-remediation/group2-build.log",
+      "artifacts/reliability-remediation/group2-targeted-initial.log",
+      "artifacts/reliability-remediation/supported-initial.log"
+    ],
+    "noAssertionsOrDeadlinesRelaxed": true
+  },
+  "release": {
+    "unqualifiedVerifiedExecutionReady": false,
+    "unrestrictedGeneratedProjectExecution": "blocked; no independently validated OS isolation backend",
+    "supportedUse": "Reviewed host-owned contract/file-state verification and offline/proposal-only use; explicit existing permissions and approvals remain required.",
+    "remaining": [
+      "Legacy unconfigured reference failures retained",
+      "Opaque verifier/privileged observer trust counterexamples retained in legacy API",
+      "Host objective/reference correctness and OS/runtime/storage integrity remain trusted",
+      "Valid work with unavailable/expired proof is indeterminate and is not successful acceptance",
+      "Cancellation cannot undo effects or guarantee complete process-tree termination",
+      "Filesystem race and Windows power-loss limitations remain",
+      "Native Windows file-symlink capability was unavailable"
+    ]
+  },
+  "liveProviderCalls": 0,
+  "pushed": false,
+  "published": false
+}

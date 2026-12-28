@@ -16,6 +16,7 @@ export function validateOptions(options: ExecutionOptions): void {
 
 // In-process child scopes inherit exact absolute deadlines, without rounding or resetting budgets.
 const controls = new WeakMap<AbortSignal, ExecutionControl>();
+export function assertExecutionActive(signal: AbortSignal): void { controls.get(signal)?.throwIfStopped(); signal.throwIfAborted(); }
 
 /** Internal lifecycle guard, shared by orchestration and standalone verification. */
 export class ExecutionControl {

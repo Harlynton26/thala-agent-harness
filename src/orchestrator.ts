@@ -9,6 +9,7 @@ import { checkedAgentResult } from './agent-result.js';
 import { TaskPolicies } from './task-policy.js';
 import type { ExecutionEvent, ExecutionHooks, ExecutionLogger, ExecutionMetadata, ExecutionResult, OrchestrationPolicy, RunOptions, TaskResult, TaskSpec, TokenUsage, Verification } from './types.js';
 
+export class ExecutionStorageError extends Error {}
 function requireSynchronousStorage(action: () => void): void {
   const returned: unknown = action();
   if (returned !== undefined) {
@@ -56,6 +57,7 @@ export class SequentialOrchestrator {
       seen.add(task.id);
       const requirements = this.policies.prepare(task);
       const operation = this.operations.get(task.id);
+      if (requirements.operation && (!this.persistence || !operation || operation.logicalOperationId !== requirements.operation.logicalOperationId || operation.repeatability !== requirements.operation.repeatability)) throw new Error('Host operation requires matching durable execution persistence');
       if (this.persistence && !operation) throw new Error('Persistent execution requires a host repeatability declaration for every task');
       return { task: Object.freeze({ ...task, acceptanceCriteria: requirements.acceptanceCriteria, ...(requirements.handoffContract.length ? { handoffContract: requirements.handoffContract } : {}) }), agent, requirements, operation, taskExecutionId: randomUUID(), attemptId: randomUUID() };
     });
@@ -64,7 +66,7 @@ export class SequentialOrchestrator {
     let storageFailed = false;
     const persist = (kind: string, identity: ExecutionIdentity, payload: unknown): void => {
       try { if (this.persistence) requireSynchronousStorage(() => this.persistence!.history.record(kind, identity, payload)); }
-      catch { storageFailed = true; throw new Error('Required execution history storage failed; dispatch and handoff blocked'); }
+      catch { storageFailed = true; throw new ExecutionStorageError('Required execution history storage failed; dispatch and handoff blocked'); }
     };
     const emit = (event: Omit<ExecutionEvent, 'timestamp' | 'runId'>): void => {
       persist('execution.event', { runId }, event);
@@ -98,6 +100,7 @@ export class SequentialOrchestrator {
         let usage: TokenUsage | undefined;
         let handoffFailure: Verification | undefined;
         let handoffVerification: Verification | undefined;
+        let operationBlock: OperationBlockedError | undefined;
         try {
           // Logging remains outside task-error catches: sink failures always reject the run.
           emit({ ...identity, type: 'task.started' });
@@ -119,7 +122,7 @@ export class SequentialOrchestrator {
             if (operation && this.persistence) {
               const fingerprint = createHash('sha256').update(JSON.stringify({ task, requirements, handoff: handoff ?? null })).digest('hex');
               try { requireSynchronousStorage(() => this.persistence!.history.reserve(durableIdentity, operation, fingerprint)); }
-              catch (error) { if (error instanceof OperationBlockedError) { persist('operation.blocked', durableIdentity, { code: error.code }); throw error; } storageFailed = true; throw new Error('Required operation reservation storage failed'); }
+              catch (error) { if (error instanceof OperationBlockedError) { operationBlock = error; persist('operation.blocked', durableIdentity, { code: error.code }); throw error; } storageFailed = true; throw new ExecutionStorageError('Required operation reservation storage failed'); }
             }
             control.throwIfStopped();
             persist('task.dispatch', durableIdentity, { taskId: task.id, agentId: task.agentId, repeatability: operation?.repeatability ?? 'uncontrolled' });
@@ -151,6 +154,8 @@ export class SequentialOrchestrator {
                 reason: `${error.execution.kind === 'http' ? 'HTTP' : 'Subprocess'} ${error.execution.status}` };
             } else if (handoffFailure) {
               result = { ...identity, status: 'failed', failureKind: 'handoff', sourceTaskId: task.handoffFrom!, verification: handoffFailure, error: 'Handoff contract failed or requires human review' };
+            } else if (operationBlock && error === operationBlock) {
+              result = { ...identity, status: 'failed', failureKind: 'execution', operationBlocked: operationBlock.code, error: operationBlock.message };
             } else if (stage === 'execution') {
               result = { ...identity, status: 'failed', failureKind: 'execution', error: error instanceof Error ? error.message : String(error) };
             } else {

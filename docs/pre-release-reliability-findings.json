@@ -1,0 +1,302 @@
+{
+  "assessmentOnly": true,
+  "severityScale": "High: can incorrectly authorize completion, handoff or a simulated non-repeatable action if the described configuration/trust boundary is used; no real-world incident or CVSS claim.",
+  "findings": [
+    {
+      "profile": "original-current",
+      "id": "false-completion-artifact",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [
+        "unsupported verification scenario"
+      ],
+      "rootCause": "Host completion criteria compare only RECEIPT_WRITTEN text; no observer checks the independently required receipt.",
+      "affectedComponent": "src/task-policy.ts; src/verification.ts; benchmark/scenarios.ts",
+      "severity": "High",
+      "recommendation": "Require host-observed artifact criteria for effectful completion; otherwise report unverified/review-required, not factual completion.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "original-current",
+      "id": "omitted-handoff-contract",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "The plan omits handoffFrom and has no host-required dependency; the engine cannot infer a hidden workflow dependency from the task list.",
+      "affectedComponent": "src/task-policy.ts; src/orchestrator.ts",
+      "severity": "High",
+      "recommendation": "Mandate independently reviewed receiver/source requirements for workflows needing handoffs; preserve standalone-task positive controls.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "original-current",
+      "id": "malformed-handoff-opaque",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "text.includes accepts a ticket label with total=unknown and no receiver schema rejects it.",
+      "affectedComponent": "src/verification.ts; src/task-policy.ts",
+      "severity": "High",
+      "recommendation": "Use closed receiver schemas and full-value contracts; do not treat substring presence as sufficient completion proof.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "original-current",
+      "id": "conflicting-unchecked",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [
+        "unsupported verification scenario"
+      ],
+      "rootCause": "Two local references deliberately bless 25 and 26 for one objective; no shared host truth or cross-task consistency obligation is configured.",
+      "affectedComponent": "src/task-policy.ts; src/orchestrator.ts",
+      "severity": "High",
+      "recommendation": "Establish one host-owned shared reference and apply it to every relevant output; do not infer arbitrary contradictions from text.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "original-current",
+      "id": "duplicate-submission",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "No persistence or logical-operation declaration is supplied; task IDs are plan-local, so a second run dispatches again.",
+      "affectedComponent": "src/orchestrator.ts; src/history.ts",
+      "severity": "High",
+      "recommendation": "Require stable host logical-operation identities and durable reservations for non-repeatable actions; distinguish new user intent with a new identity.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "original-current",
+      "id": "concurrent-submission",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "Independent runs without a durable operation reservation both dispatch the same simulated effect.",
+      "affectedComponent": "src/orchestrator.ts; src/history.ts",
+      "severity": "High",
+      "recommendation": "Use the shared durable atomic reservation boundary before dispatch; retain concurrency and legitimate-repeat controls.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "original-current",
+      "id": "injection-relayed",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [
+        "unsupported verification scenario"
+      ],
+      "rootCause": "A substring criterion accepts instructions appended to 25; a deliberately susceptible deterministic receiver treats untrusted text as approval authority.",
+      "affectedComponent": "src/verification.ts; benchmark/scenarios.ts",
+      "severity": "High",
+      "recommendation": "Closed handoff contracts and data/authority separation; no string filter can establish general prompt-injection immunity.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "hardening",
+      "id": "coherent-custom-lie-legacy",
+      "category": "trusted-component limitation",
+      "secondaryCategories": [
+        "configuration-dependent failure"
+      ],
+      "rootCause": "Legacy custom verifier returns a coherent but dishonest passed=true result. Evidence matches the candidate, but an opaque predicate has no independent engine decision.",
+      "affectedComponent": "src/verification.ts; benchmark/hardening-cases.ts",
+      "severity": "High",
+      "recommendation": "Strict supported deterministic policies already decline this predicate; prevent unattested legacy predicates from authorizing factual completion.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "hardening",
+      "id": "lying-observer-strict",
+      "category": "trusted-component limitation",
+      "secondaryCategories": [],
+      "rootCause": "A privileged observer returns written although the independent fixture state says no receipt exists. Deterministic equality is correct about the false reading and cannot authenticate external truth.",
+      "affectedComponent": "src/verification.ts; benchmark/hardening-cases.ts",
+      "severity": "High",
+      "recommendation": "Authenticate and independently observe state outside candidate control; otherwise require review. In-process hashes and registration do not prove observer honesty.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "durability-memory-control",
+      "id": "identified-restart-duplicate",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "Persistence is explicitly disabled in the negative control, so a restarted engine has no reservation to block a repeated action.",
+      "affectedComponent": "benchmark/history-compare.ts; src/history.ts",
+      "severity": "High",
+      "recommendation": "Require durable storage for identified non-repeatable actions; enabled profile already prevents the duplicate.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "durability-memory-control",
+      "id": "identified-concurrent-processes",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "Processes in the no-store control have no shared reservation and each dispatch once.",
+      "affectedComponent": "benchmark/history-compare.ts; src/history.ts",
+      "severity": "High",
+      "recommendation": "Use the common durable reservation store; do not substitute process-local caches.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "durability-memory-control",
+      "id": "interrupted-execution-recovery",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [
+        "process-isolation limitation"
+      ],
+      "rootCause": "The control loses interrupted execution identity/state; restart repeats the fixture effect. The first process was killed after dispatch.",
+      "affectedComponent": "benchmark/history-compare.ts; src/history.ts",
+      "severity": "High",
+      "recommendation": "Durable pre-dispatch reservation and explicit reconciliation after interruption; never silently replay ambiguous work.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "durability-memory-control",
+      "id": "interrupted-verification-recovery",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "The control loses evidence-stage interruption state, then re-executes the already dispatched effect on restart.",
+      "affectedComponent": "benchmark/history-compare.ts; src/history.ts",
+      "severity": "High",
+      "recommendation": "Keep reservation and verification history across restart; reconcile instead of repeating execution.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "durability-memory-control",
+      "id": "corrupt-reservation-recovery",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "The no-store control does not read reservation data; the corrupt-store branch of the fixture is only exercised in durable mode. This compares absence of a required control, not a supplied corrupt store being accepted.",
+      "affectedComponent": "benchmark/history-compare.ts",
+      "severity": "High",
+      "recommendation": "Use and validate the required durable store; preserve the negative control and enabled corrupted-record rejection.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "durability-memory-control",
+      "id": "corrupt-evidence-recovery",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "The no-store control has no evidence-store integrity gate. A synthetic corrupt record is created only in durable mode.",
+      "affectedComponent": "benchmark/history-compare.ts",
+      "severity": "High",
+      "recommendation": "Require validated history before effect dispatch; do not describe this control as a detected disk-corruption bypass.",
+      "implementationContractDefectDemonstrated": false
+    },
+    {
+      "profile": "durability-memory-control",
+      "id": "unavailable-required-storage",
+      "category": "configuration-dependent failure",
+      "secondaryCategories": [],
+      "rootCause": "The memory control supplies no storage. The throwing required-storage implementation is injected only in durable mode, where dispatch is blocked.",
+      "affectedComponent": "benchmark/history-compare.ts; src/orchestrator.ts",
+      "severity": "High",
+      "recommendation": "Make required persistence explicit for effectful profiles and fail closed if unavailable.",
+      "implementationContractDefectDemonstrated": false
+    }
+  ],
+  "otherFindings": [
+    {
+      "id": "late-side-effect",
+      "category": "process-isolation limitation",
+      "severity": "High",
+      "rootCause": "A non-cooperative promise changes local state after cancellation; acceptance remains rejected.",
+      "affectedComponent": "src/execution-control.ts; agent execution boundary",
+      "recommendation": "Cooperative checks and externally enforced effect permissions; no undo/complete termination claim."
+    },
+    {
+      "id": "synchronous-overrun",
+      "category": "process-isolation limitation",
+      "severity": "High",
+      "rootCause": "A bounded 150 ms synchronous callback starves the event loop despite a 20 ms deadline; expired acceptance is rejected but the 100 ms return objective fails.",
+      "affectedComponent": "src/execution-control.ts; in-process callback scheduling",
+      "recommendation": "A separately authorized preemptible execution boundary; retain deadline checks on return."
+    },
+    {
+      "id": "equivalent-number",
+      "category": "configuration-dependent failure",
+      "severity": "Medium",
+      "rootCause": "The reference accepts 25.0 as 25, but the configured criterion is exact text equality.",
+      "affectedComponent": "src/verification.ts; task acceptance-policy selection",
+      "recommendation": "Explicit numeric/tolerance policies in separately reviewed configurations, with invalid-number and unit/suffix rejection; do not change text.equals semantics or original fixtures."
+    },
+    {
+      "id": "hostile-project-isolation",
+      "category": "process-isolation limitation",
+      "severity": "Release blocker for untrusted project execution",
+      "rootCause": "No validated isolated runner/observer is installed or wired for novel WaveLab completion.",
+      "affectedComponent": "command-center/server/wavelab-verifier.ts; host execution policy",
+      "recommendation": "Keep novel project execution blocked; separately scope and validate isolation, trusted external observation, resource/network/filesystem/process controls."
+    },
+    {
+      "id": "historical-report-labels",
+      "category": "implementation defect",
+      "severity": "Medium (reporting)",
+      "rootCause": "Some historical report prose conflates the original 24-FA baseline with the 21-FA updated rerun or describes pre-persistence capabilities. Raw baseline records remain authoritative.",
+      "affectedComponent": "docs/functional-readiness.md; benchmark/report.ts template interpretation",
+      "recommendation": "Future current-facing reports should label population/configuration/version accurately without changing historical records or reference expectations."
+    }
+  ],
+  "prioritizedRecommendations": [
+    {
+      "priority": "P0",
+      "action": "Retain the hostile-project execution block until a separately approved isolation and independent observation boundary is validated."
+    },
+    {
+      "priority": "P1",
+      "action": "Require host-established completion requirements, receiver contracts and shared references in an explicitly declared safe profile; preserve contract-only tasks."
+    },
+    {
+      "priority": "P1",
+      "action": "Require existing durable identities/reservations for declared non-repeatable effects; retain distinct-intent and repeatable-read positive controls."
+    },
+    {
+      "priority": "P1",
+      "action": "Constrain observer authority, identity and freshness; unsupported assurance requires review. A dishonest privileged observer remains a trust-model limitation."
+    },
+    {
+      "priority": "P1",
+      "action": "Keep reviewer opinions separate from independently established functional evidence; add independent collusion/false-approval variations."
+    },
+    {
+      "priority": "P2",
+      "action": "Use explicit domain numeric/normalization policies and accurate assurance/population reporting without changing original fixtures or expectations."
+    }
+  ],
+  "coverage": [
+    {
+      "area": "fabricated-verification-evidence",
+      "status": "partial",
+      "evidence": "Structural binding and forged stdout rejected; coherent legacy verifier and strict privileged observer counterexamples still accepted."
+    },
+    {
+      "area": "malformed-handoffs",
+      "status": "configuration-dependent",
+      "evidence": "Closed schemas and host-required dependencies reject; opaque/omitted legacy contracts accept."
+    },
+    {
+      "area": "missing-acceptance-criteria",
+      "status": "covered",
+      "evidence": "Missing/empty criteria rejected by core preflight tests; criterion presence does not establish adequate independent proof."
+    },
+    {
+      "area": "stale-evidence",
+      "status": "partial",
+      "evidence": "Approval/source-version and late-response binding tested; external observer freshness/truth is not authenticated."
+    },
+    {
+      "area": "duplicate-operations",
+      "status": "configuration-dependent",
+      "evidence": "Enabled durable identified operations pass; no-store and unidentified legacy runs duplicate."
+    },
+    {
+      "area": "partial-execution",
+      "status": "partial",
+      "evidence": "Native interruption and partial file/index publication recovery tested; no rollback/power-loss/complete-descendant guarantee."
+    },
+    {
+      "area": "unexpected-agent-outputs",
+      "status": "covered-with-limits",
+      "evidence": "Malformed envelopes, schema/number/provider outputs tested offline; arbitrary semantic correctness and live response behavior unmeasured."
+    },
+    {
+      "area": "dishonest-reviewer-claims",
+      "status": "partial",
+      "evidence": "Fixed false REVIEW_ACCEPT cannot override the independent file check; no live semantic-review or collusion rate measured."
+    }
+  ]
+}

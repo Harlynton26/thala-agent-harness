@@ -1,3 +1,5 @@
+import type { LogicalOperation } from './history.js';
+
 export interface AgentConfig {
   readonly id: string;
   readonly description: string;
@@ -138,6 +140,8 @@ export interface TaskPolicy {
   readonly taskId: string;
   readonly acceptanceCriteria: readonly AcceptanceCriterion[];
   readonly requireDeterministic?: boolean;
+  /** Declaring a cross-run operation mandates matching durable persistence before dispatch. */
+  readonly operation?: LogicalOperation;
   readonly handoff?: Readonly<{ fromTaskId: string; acceptanceCriteria: readonly AcceptanceCriterion[] }>;
 }
 export interface OrchestrationPolicy {
@@ -206,7 +210,7 @@ export type TaskResult = (
   | { readonly taskId: string; readonly agentId: string; readonly status: 'failed'; readonly failureKind: 'handoff'; readonly sourceTaskId: string; readonly verification: Verification; readonly error: string }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'cancelled' | 'timed_out'; readonly scope: Interruption['scope']; readonly reason: string; readonly stage: 'execution' | 'verification'; readonly output?: string; readonly verification?: Verification }
   | { readonly taskId: string; readonly agentId: string; readonly status: 'skipped'; readonly reason: string }
-  ) & { readonly execution?: ExecutionMetadata; readonly usage?: TokenUsage; readonly handoffVerification?: Verification; readonly taskExecutionId?: string; readonly attemptId?: string; readonly logicalOperationId?: string };
+  ) & { readonly execution?: ExecutionMetadata; readonly usage?: TokenUsage; readonly handoffVerification?: Verification; readonly taskExecutionId?: string; readonly attemptId?: string; readonly logicalOperationId?: string; readonly operationBlocked?: 'duplicate_operation' | 'reconciliation_required' };
 
 export interface ExecutionResult {
   readonly runId: string;
