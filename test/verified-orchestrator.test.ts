@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync, linkSync, readFileSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRegistry, LocalExecutionHistory, MemoryLogger, VerifiedOrchestrator } from '../src/index.js';
+import { AgentRegistry, LocalExecutionHistory, MemoryLogger, OperationBlockedError, VerifiedOrchestrator } from '../src/index.js';
 import type { FileEvidenceSource, VerifiedConfiguration, VerifiedTaskPolicy, TaskSpec, ExecutionLogger, ExecutionContext } from '../src/index.js';
 const exact = (expected='25',id='answer') => ({ id, description:'Independent host reference',verifierId:'text.equals',expected,referenceId:`host/${id}/${expected}` });
 function fixture(t:{after(fn:()=>void):void}, execute: (task:TaskSpec,context:ExecutionContext)=>Promise<string> = async()=> '25') {
@@ -105,4 +105,8 @@ test('replacing an approved evidence root cannot reuse its path approval',async 
 
 test('core closure without the independent profile outcome is ambiguous on restart',async t=>{
  let path='';const f=fixture(t,async()=>{writeFileSync(path,'RECORDED');return '25';});path=join(f.root,'state.txt');const config=fileConfig(f,{freshness:'changed-after-dispatch'},true);const result=await f.engine(config).run(f.plan);assert.equal(result.status,'verified');const store=new LocalExecutionHistory(f.history);assert.equal(store.inspectOperation('fixture/artifact').state,'recorded_success');const receipt=store.readRecords().find(r=>r.kind==='verified.outcome')!;rmSync(join(f.history,'records',receipt.id+'.json'));assert.equal(new LocalExecutionHistory(f.history).inspectOperation('fixture/artifact').state,'reconciliation_required');assert.equal((await f.engine(config).run(f.plan)).status,'review_required');assert.equal(f.calls(),1);
+});
+
+test('an agent-thrown reservation error cannot forge an independently established operation block',async t=>{
+ const f=fixture(t,async()=>{throw new OperationBlockedError('duplicate_operation');});const result=await f.engine().run(f.plan);assert.equal(result.status,'failed');assert.equal(result.execution?.results[0]?.operationBlocked,undefined);
 });
