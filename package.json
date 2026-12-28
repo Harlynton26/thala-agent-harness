@@ -21,6 +21,7 @@
     "center:test": "npm run build && npm --prefix command-center test",
     "center": "npm run center:build && npm --prefix command-center start",
     "benchmark": "npm run build && node dist/benchmark/run.js",
+    "benchmark:supported": "npm run build && node dist/benchmark/supported-profile.js",
     "benchmark:compare": "npm run build && node dist/benchmark/compare.js",
     "demo:hardening": "npm run build && node dist/examples/hardening-demo.js",
     "demo:history": "npm run build && node dist/examples/history-demo.js",
