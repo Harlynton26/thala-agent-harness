@@ -1,6 +1,39 @@
 # THALA
 
-THALA is a provider-independent, verification-first agent development harness written in TypeScript for Node.js. It combines a dependency-free sequential orchestration core with an optional local React application. It is development software, not a fully isolated autonomous coding environment.
+### The Harness for Agentic Learning and Autonomy
+
+**Verification-first agent orchestration. Independent evidence. Reproducible evaluation.**
+
+THALA is an open-source, provider-independent AI agent harness designed for controlled execution, independent verification, and evidence-backed task acceptance, with particular relevance to scientific, mathematical, and computational workflows.
+
+Built in TypeScript for Node.js, THALA combines a dependency-free orchestration core with an optional local React application. Rather than treating an agent's reported success as proof of completion, THALA evaluates results against independently established verification contracts and observable evidence.
+
+## Validation at a glance
+
+| Metric | Result |
+|---|---:|
+| Passing regression tests | 652 |
+| Regression failures | 0 |
+| Explicit test skips | 1 |
+| Supported benchmark trials | 72 |
+| Correct acceptances | 21 |
+| Correct rejections | 28 |
+| Observed false acceptances | 0 |
+| Observed false rejections | 0 |
+| Unresolved outcomes | 23 |
+
+The supported benchmark retains unresolved outcomes and indeterminate overall error rates. Historical benchmark findings are preserved independently.
+
+[Full reliability assessment](docs/reliability-remediation.md) · [Verification architecture](docs/verified-execution.md) · [Benchmark methodology](docs/supported-reliability-profile.md)
+
+## Project objectives
+
+- Establish independent verification rather than relying on agent self-assessment.
+- Support reproducible scientific and computational workflows.
+- Preserve evidence provenance and execution history.
+- Prevent unauthorized and duplicate logical operations.
+- Maintain provider independence and explicit human oversight.
+- Report uncertainty and verification limitations transparently.
 
 ## Implemented capabilities
 
