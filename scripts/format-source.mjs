@@ -31,7 +31,7 @@ for (const file of files) {
           node.elseStatement && !ts.isIfStatement(node.elseStatement) ? block(node.elseStatement) : node.elseStatement);
       }
       if (ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node)) {
-        ts.setEmitFlags(node, ts.EmitFlags.MultiLine);
+        node.multiLine = true;
       }
       return node;
     }
@@ -39,9 +39,29 @@ for (const file of files) {
   }]);
   let formatted = printer.printFile(result.transformed[0]);
   result.dispose();
+  // Break long logical conditions at AST operator boundaries, never inside literals.
+  const printed = ts.createSourceFile(file, formatted, ts.ScriptTarget.Latest, true);
+  const edits = new Map();
+  function wrap(node) {
+    if (ts.isBinaryExpression(node) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(node.operatorToken.kind)) {
+      const position = node.operatorToken.getStart(printed);
+      const start = formatted.lastIndexOf('\n', position) + 1;
+      const end = formatted.indexOf('\n', position);
+      const line = formatted.slice(start, end < 0 ? formatted.length : end);
+      if (line.length > 100 && formatted.slice(start, position).trim()) {
+        const indentation = /^ */.exec(line)[0];
+        edits.set(position, '\n' + indentation + '    ');
+      }
+    }
+    ts.forEachChild(node, wrap);
+  }
+  wrap(printed);
+  for (const [position, insertion] of [...edits].sort((a, b) => b[0] - a[0])) {
+    formatted = formatted.slice(0, position).trimEnd() + insertion + formatted.slice(position);
+  }
   // Split named imports at the preferred width. Long literals remain byte-identical.
   formatted = formatted.replace(/^import (type )?\{ ([^}]+) \} from ([^\n]+);$/gm, (line, type, names, from) =>
-    line.length <= 100 ? line : `import ${type ?? ''}{\n${names.split(', ').map(name => `    ${name},`).join('\n')}\n} from ${from};`);
+    line.length <= 100 ? line : `import ${type ?? ''}{\n${names.replace(/,\s*$/, '').split(', ').map(name => `    ${name},`).join('\n')}\n} from ${from};`);
   if (formatted !== original.replace(/\r\n/g, '\n')) {
     differences++;
     if (mode === '--write') writeFileSync(file, formatted);
