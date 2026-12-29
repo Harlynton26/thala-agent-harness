@@ -3,7 +3,7 @@
 THALA is a domain-neutral, verification-first harness. Keep acceptance criteria, permissions,
 references, and approvals host-controlled. Provider output is a proposal, not proof.
 
-Use Node.js 22 or newer, npm, Git, and PowerShell 7 on Windows. Install the root and
+Use Node.js 22 or newer, npm, Git, and Windows PowerShell 5.1 or newer. Install the root and
 command-center locked dependencies with `npm.cmd ci` and
 `npm.cmd --prefix command-center ci`. Keep dependency lockfiles unchanged unless a dependency
 change has been explicitly approved. No live provider access is required for offline tests.
@@ -26,24 +26,44 @@ isolated test cases; its comprehensive validation remains for the owner to run.
 
 ## Source conventions
 
-Prefer roughly 100-character lines, clear names, explicit multiline conditions, and concise
-comments that explain policy or trust boundaries. Keep related functions small and separate.
-The focused formatter uses the existing TypeScript printer (four-space indentation) plus
-AST-aware logical-condition wrapping and named-import wrapping. It is intentionally limited
-to the explicit list in `scripts/format-source.mjs`; it is not a full repository formatter or
-a linter and does not enforce a hard width for literals, unions, or complex expressions.
-Keep the formatter version tied to the locked TypeScript toolchain.
+Use the repository-local, exactly pinned Prettier 3.6.2 development dependency. From the
+repository root in Windows PowerShell 5.1 or newer:
 
-Use `npm.cmd run format` to format that list and `npm.cmd run format:check` to check it.
-Review the resulting diff. Additional source files require deliberate review before extending
-the list. Markdown uses readable paragraphs, fenced examples, and consistent pipe tables;
-review it manually. No standalone lint tool/script is configured.
+```powershell
+npm.cmd ci
+npm.cmd run format
+npm.cmd run format:check
+git diff --check
+```
 
-Never mechanically format generated artifacts, machine-generated reports, third-party code,
-lockfiles, benchmark source/fixtures/baselines, hash-protected tests, or historical audit
-evidence. The focused list excludes them. Keep formatting-only commits separate from
-functional changes; preserve historical failures and references rather than editing them to
-make validation appear green.
+`format` and `format:check` cover maintained TypeScript, JavaScript (including module variants),
+React JSX/TSX, CSS, and SCSS throughout the repository. Run them from the root so the local
+Prettier binary, `.prettierrc`, and `.prettierignore` are used. The previous custom TypeScript
+printer script has been removed; its history remains in Git. No global formatter is needed.
+
+The configuration uses a preferred width of 100, two spaces, no tabs, semicolons, double
+quotes, trailing commas wherever supported, and LF endings. `.editorconfig` supplies matching
+editor settings; `.gitattributes` keeps maintained source LF on Windows checkouts without
+normalizing protected fixture trees. Prettier's width is a preference, not a hard maximum:
+retain meaningful strings, test names, URLs, regexes, SVG data, and identifiers intact. Review
+lines over 120 rather than splitting values merely to satisfy a length target.
+
+Keep functions clear, related responsibilities separate, and comments concise. Do not change
+assertions, security expressions, verification policy, or runtime behavior during formatting.
+Review source changes separately from formatter dependency/configuration changes. No
+standalone linter is configured; a successful Prettier check establishes formatting only.
+
+The ignore file excludes the entire benchmark tree, all fixture/baseline directories, the
+baseline integrity test, historical audit/compare scripts, docs/reports, generated files,
+build output, dependencies, third-party code, local state, archived artifacts, and lockfiles.
+Do not override those exclusions. Markdown is edited deliberately, with readable paragraphs,
+fenced examples, and consistent pipe tables. Dependency updates require separate review;
+the pinned Prettier addition and root lockfile update were explicitly authorized for this pass.
+
+See [source formatting](docs/source-formatting.md) for audit statistics, remaining exceptions,
+and exact PowerShell 5.1-compatible commands for optional manual validation. The older
+numerical-validation document records its original implementation context; the new formatting
+instructions supersede its custom-formatter section.
 
 ## Verification contributions
 

@@ -7,3 +7,17 @@ docs/pre-release-reliability-results.json -text
 docs/pre-release-reliability-findings.json -text
 docs/pre-release-audit-evidence-manifest.json -text
 docs/reliability-remediation-results.json -text
+
+# Maintained source uses LF; explicit exclusions retain protected historical bytes.
+src/** text eol=lf
+test/* text eol=lf
+examples/** text eol=lf
+command-center/src/** text eol=lf
+command-center/server/* text eol=lf
+command-center/vite.config.ts text eol=lf
+scripts/register-typescript.mjs text eol=lf
+scripts/typescript-loader.mjs text eol=lf
+test/baseline.test.ts -text
+.prettierrc text eol=lf
+.prettierignore text eol=lf
+.editorconfig text eol=lf
