@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { LocalExecutionHistory, SequentialOrchestrator, VerificationEngine, textEqualsVerifier, numericVerifier, normalizedTextVerifier, jsonSchemaVerifier, validateConfiguration, configuredRegistry, workflowPlan, workflowPolicy, connectionCapabilities } from '../../dist/src/index.js';
+import { LocalExecutionHistory, SequentialOrchestrator, VerificationEngine, textEqualsVerifier, numericVerifier,numericCollectionVerifier, normalizedTextVerifier, jsonSchemaVerifier, validateConfiguration, configuredRegistry, workflowPlan, workflowPolicy, connectionCapabilities } from '../../dist/src/index.js';
 import type { HarnessConfiguration, HostConnection, ExecutionContext, ExecutionEvent, ExecutionHistory, Verification } from '../../dist/src/index.js';
 import type { Snapshot, WorkflowId, RunView, RoomEntry } from './contracts.js';
 const outputs = ['SIGNAL: ATLAS-07', 'PATTERN: STABLE', 'REPORT: VERIFIED'];
@@ -59,7 +59,7 @@ export class CommandController {
     this.run = [...this.runs.values()].at(-1) ?? null;
     this.definitions=new DefinitionLibrary(this.history,{connections:()=>this.connections,current:()=>this.configurationSnapshot(),configure:c=>this.configure(c)});
   }
-  private verifier(): VerificationEngine { return new VerificationEngine([textEqualsVerifier, numericVerifier, normalizedTextVerifier, jsonSchemaVerifier].map(verifier => ({ id: verifier.id, verify: async context => { await delay(this.pacing.verifierMs, undefined, { signal: context.signal }); return verifier.verify(context); } }))); }
+  private verifier(): VerificationEngine { return new VerificationEngine([textEqualsVerifier, numericVerifier,numericCollectionVerifier, normalizedTextVerifier, jsonSchemaVerifier].map(verifier => ({ id: verifier.id, verify: async context => { await delay(this.pacing.verifierMs, undefined, { signal: context.signal }); return verifier.verify(context); } }))); }
   private validate(value: unknown): HarnessConfiguration { return validateConfiguration(value, this.connections, this.verifier()); }
   snapshot(): Snapshot {
     const config = this.run?.configuration ?? this.configuration;
