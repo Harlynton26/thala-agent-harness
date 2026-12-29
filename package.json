@@ -11,6 +11,9 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "tsc",
+    "test:numerical": "node --import ./scripts/register-typescript.mjs --test test/numerical.test.ts",
+    "format": "node scripts/format-source.mjs --write",
+    "format:check": "node scripts/format-source.mjs --check",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test dist/test/*.test.js",
     "demo": "npm run build && node dist/examples/demo.js",
