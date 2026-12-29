@@ -1,29 +1,37 @@
-import { performance } from 'node:perf_hooks';
-import type { ExecutionOptions, Interruption } from './types.js';
+import { performance } from "node:perf_hooks";
+import type { ExecutionOptions, Interruption } from "./types.js";
 
 // Native timers clamp larger durations to 1ms. Reject those configurations instead.
 export function validateTimeout(value: unknown, name: string): void {
-  if (value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 2_147_483_647)) {
+  if (
+    value !== undefined &&
+    (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 2_147_483_647)
+  ) {
     throw new Error(`${name} must be an integer from 0 to 2147483647 milliseconds`);
   }
 }
 
 export function validateOptions(options: ExecutionOptions): void {
-  if (!options || typeof options !== 'object' || Array.isArray(options)) throw new Error('Execution options must be an object');
-  validateTimeout(options.timeoutMs, 'timeoutMs');
-  if (options.signal !== undefined && !(options.signal instanceof AbortSignal)) throw new Error('signal must be an AbortSignal');
+  if (!options || typeof options !== "object" || Array.isArray(options))
+    throw new Error("Execution options must be an object");
+  validateTimeout(options.timeoutMs, "timeoutMs");
+  if (options.signal !== undefined && !(options.signal instanceof AbortSignal))
+    throw new Error("signal must be an AbortSignal");
 }
 
 // In-process child scopes inherit exact absolute deadlines, without rounding or resetting budgets.
 const controls = new WeakMap<AbortSignal, ExecutionControl>();
-export function assertExecutionActive(signal: AbortSignal): void { controls.get(signal)?.throwIfStopped(); signal.throwIfAborted(); }
+export function assertExecutionActive(signal: AbortSignal): void {
+  controls.get(signal)?.throwIfStopped();
+  signal.throwIfAborted();
+}
 
 /** Internal lifecycle guard, shared by orchestration and standalone verification. */
 export class ExecutionControl {
   private readonly controller = new AbortController();
   readonly signal = this.controller.signal;
   readonly deadline: number;
-  private readonly deadlineScope: Interruption['scope'];
+  private readonly deadlineScope: Interruption["scope"];
   private readonly parent: ExecutionControl | undefined;
   private readonly upstream: AbortSignal | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -31,19 +39,28 @@ export class ExecutionControl {
   private stopped: Interruption | undefined;
   private stoppedAt = Infinity;
 
-  constructor(options: ExecutionOptions, private readonly scope: Interruption['scope']) {
+  constructor(
+    options: ExecutionOptions,
+    private readonly scope: Interruption["scope"],
+  ) {
     validateOptions(options);
     this.upstream = options.signal;
     this.parent = options.signal === undefined ? undefined : controls.get(options.signal);
-    const ownDeadline = options.timeoutMs === undefined ? Infinity : performance.now() + options.timeoutMs;
+    const ownDeadline =
+      options.timeoutMs === undefined ? Infinity : performance.now() + options.timeoutMs;
     const inheritedDeadline = this.parent?.deadline ?? Infinity;
     this.deadline = Math.min(ownDeadline, inheritedDeadline);
-    this.deadlineScope = ownDeadline < inheritedDeadline ? scope : this.parent?.deadlineScope ?? scope;
+    this.deadlineScope =
+      ownDeadline < inheritedDeadline ? scope : (this.parent?.deadlineScope ?? scope);
     controls.set(this.signal, this);
     if (this.upstream && !this.upstream.aborted) {
-      const abort = (): void => { this.check(); };
-      this.upstream.addEventListener('abort', abort, { once: true });
-      this.detach = () => { this.upstream!.removeEventListener('abort', abort); };
+      const abort = (): void => {
+        this.check();
+      };
+      this.upstream.addEventListener("abort", abort, { once: true });
+      this.detach = () => {
+        this.upstream!.removeEventListener("abort", abort);
+      };
     }
     this.check();
     this.arm();
@@ -56,10 +73,20 @@ export class ExecutionControl {
       // A parent's earlier cancellation stays terminal even if a child is created later.
       this.stop(this.parent.stopped);
     } else if (performance.now() >= this.deadline) {
-      this.stop({ status: 'timed_out', scope: this.deadlineScope, reason: `${this.deadlineScope} deadline exceeded` });
+      this.stop({
+        status: "timed_out",
+        scope: this.deadlineScope,
+        reason: `${this.deadlineScope} deadline exceeded`,
+      });
     } else if (this.upstream?.aborted) {
       // Only harness-owned parents can supply timeout classification; caller reasons are opaque.
-      this.stop(this.parent?.stopped ?? { status: 'cancelled', scope: this.scope, reason: 'Cancelled by caller' });
+      this.stop(
+        this.parent?.stopped ?? {
+          status: "cancelled",
+          scope: this.scope,
+          reason: "Cancelled by caller",
+        },
+      );
     }
     return this.stopped;
   }
@@ -77,21 +104,35 @@ export class ExecutionControl {
       const finish = (action: () => void): void => {
         if (settled) return;
         settled = true;
-        this.signal.removeEventListener('abort', abort);
+        this.signal.removeEventListener("abort", abort);
         action();
       };
-      const abort = (): void => { finish(() => { reject(this.stopped); }); };
-      this.signal.addEventListener('abort', abort, { once: true });
-      Promise.resolve().then(() => {
-        this.throwIfStopped();
-        return operation();
-      }).then(value => {
-        const interruption = this.check();
-        finish(() => { if (interruption) reject(interruption); else resolve(value); });
-      }, error => {
-        const interruption = this.check();
-        finish(() => { reject(interruption ?? error); });
-      });
+      const abort = (): void => {
+        finish(() => {
+          reject(this.stopped);
+        });
+      };
+      this.signal.addEventListener("abort", abort, { once: true });
+      Promise.resolve()
+        .then(() => {
+          this.throwIfStopped();
+          return operation();
+        })
+        .then(
+          (value) => {
+            const interruption = this.check();
+            finish(() => {
+              if (interruption) reject(interruption);
+              else resolve(value);
+            });
+          },
+          (error) => {
+            const interruption = this.check();
+            finish(() => {
+              reject(interruption ?? error);
+            });
+          },
+        );
     });
   }
 
@@ -111,9 +152,12 @@ export class ExecutionControl {
 
   private arm(): void {
     if (this.stopped || this.deadline === Infinity) return;
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      if (!this.check()) this.arm(); // Handle an early native timer without changing the deadline.
-    }, Math.max(1, Math.ceil(this.deadline - performance.now())));
+    this.timer = setTimeout(
+      () => {
+        this.timer = undefined;
+        if (!this.check()) this.arm(); // Handle an early native timer without changing the deadline.
+      },
+      Math.max(1, Math.ceil(this.deadline - performance.now())),
+    );
   }
 }

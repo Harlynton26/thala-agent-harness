@@ -1,6 +1,6 @@
 export interface HttpRequest {
   readonly url: string;
-  readonly method: 'POST';
+  readonly method: "POST";
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
   readonly signal: AbortSignal;
@@ -16,17 +16,23 @@ export interface HttpResponse {
 
 /** Trusted injected implementations must label offline fixtures truthfully. */
 export interface HttpTransport {
-  readonly mode: 'live' | 'offline';
+  readonly mode: "live" | "offline";
   send(request: HttpRequest): Promise<HttpResponse>;
 }
 
 /** Native fetch: one request, no redirect following, credential cookies, or retry loop. */
 export class FetchHttpTransport implements HttpTransport {
-  readonly mode = 'live' as const;
+  readonly mode = "live" as const;
   async send(request: HttpRequest): Promise<HttpResponse> {
     const response = await fetch(request.url, {
-      method: request.method, headers: { ...request.headers }, body: request.body, signal: request.signal,
-      redirect: 'manual', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      method: request.method,
+      headers: { ...request.headers },
+      body: request.body,
+      signal: request.signal,
+      redirect: "manual",
+      credentials: "omit",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
     });
     const reader = response.body?.getReader();
     let cancelled = false;
@@ -45,7 +51,18 @@ export class FetchHttpTransport implements HttpTransport {
         if (cancelled) return;
         cancelled = true;
         if (reader) {
-          void reader.cancel().then(() => { try { reader.releaseLock(); } catch {} }, () => { try { reader.releaseLock(); } catch {} });
+          void reader.cancel().then(
+            () => {
+              try {
+                reader.releaseLock();
+              } catch {}
+            },
+            () => {
+              try {
+                reader.releaseLock();
+              } catch {}
+            },
+          );
         }
       },
     };

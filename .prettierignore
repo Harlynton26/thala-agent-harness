@@ -1,0 +1,44 @@
+# Dependencies, local state, generated output, and archives
+**/node_modules/**
+.git/**
+.state/**
+.local/**
+.cache/**
+.codex/**
+.agents/**
+**/dist/**
+**/server-dist/**
+**/build/**
+**/coverage/**
+**/.vite/**
+**/artifacts/**
+**/archive/**
+**/archives/**
+**/archived/**
+**/generated/**
+**/vendor/**
+**/third-party/**
+**/third_party/**
+**/tmp/**
+**/*.generated.*
+**/*.min.*
+**/*.d.ts
+**/*.tsbuildinfo
+**/*.map
+
+# Immutable benchmark sources, references, fixtures, and baseline tests
+benchmark/**
+**/fixtures/**
+**/baselines/**
+test/baseline.test.ts
+
+# Historical audit tooling and reports; prose is edited deliberately
+scripts/collect-reliability-audit.mjs
+scripts/compare-reliability-remediation.mjs
+docs/**
+
+# Dependency resolution is owned by npm, not the formatter
+**/package-lock.json
+**/npm-shrinkwrap.json
+**/yarn.lock
+**/pnpm-lock.yaml
