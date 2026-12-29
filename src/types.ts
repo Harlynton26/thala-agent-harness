@@ -121,7 +121,7 @@ export interface TextNormalizationPolicy {
 }
 export type DataSchema =
   | { readonly type: 'string'; readonly enum?: readonly string[]; readonly minLength?: number; readonly maxLength?: number }
-  | { readonly type: 'integer'; readonly enum?: readonly number[]; readonly minimum?: number; readonly maximum?: number }
+  | { readonly type: 'integer' | 'number'; readonly enum?: readonly number[]; readonly minimum?: number; readonly maximum?: number }
   | { readonly type: 'boolean' | 'null' }
   | { readonly type: 'array'; readonly items: DataSchema; readonly minItems?: number; readonly maxItems?: number }
   | { readonly type: 'object'; readonly properties: Readonly<Record<string, DataSchema>>; readonly required: readonly string[]; readonly additionalProperties: false };

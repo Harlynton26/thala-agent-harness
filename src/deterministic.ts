@@ -3,7 +3,7 @@ const record = (value: unknown): value is Record<string, unknown> => !!value && 
 const own = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
 const keys = (value: object, allowed: string[]) => { if (Object.keys(value).some(key => !allowed.includes(key))) throw new Error('Unsupported policy field'); };
 const badKeys = new Set(['__proto__', 'constructor', 'prototype']);
-export function strictJson(text: string): unknown {
+export function strictJson(text: string, numbers: 'integer' | 'decimal' = 'integer'): unknown {
   if (Buffer.byteLength(text) > 65536) throw new Error('JSON exceeds 65536 bytes');
   const parsed: unknown = JSON.parse(text);
   const stack: { keys: Set<string> | null; expectingKey: boolean }[] = [];
@@ -13,7 +13,14 @@ export function strictJson(text: string): unknown {
     const top = stack.at(-1);
     if (/^-?\d/.test(token)) {
       const exact = decimal(token, false, true);
-      if (exact.n % exact.d !== 0n || abs(exact.n / exact.d) > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('JSON schema subset supports exact safe integers only');
+      if (numbers === 'integer') {
+        if (exact.n % exact.d !== 0n || abs(exact.n / exact.d) > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('JSON supports exact safe integers only');
+      } else {
+        const value = Number(token);
+        const roundTrip = decimal(String(value), false, true);
+        if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER ||
+          exact.n * roundTrip.d !== roundTrip.n * exact.d) throw new Error('JSON number loses decimal precision');
+      }
     }
     if (token === '{' || token === '[') {
       stack.push({ keys: token === '{' ? new Set() : null, expectingKey: token === '{' });
@@ -27,6 +34,11 @@ export function strictJson(text: string): unknown {
     }
   }
   return parsed;
+}
+function schemaNumber(value: unknown, type: string): value is number {
+  if (type === 'integer') return Number.isSafeInteger(value);
+  if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) return false;
+  try { decimal(String(value), false, true); return true; } catch { return false; }
 }
 function bounded(value: unknown): value is number { return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 65536; }
 export function checkedSchema(value: unknown, depth = 0): DataSchema {
@@ -46,10 +58,10 @@ export function checkedSchema(value: unknown, depth = 0): DataSchema {
       if ((value.minItems !== undefined && !bounded(value.minItems)) || (value.maxItems !== undefined && !bounded(value.maxItems)) || Number(value.minItems ?? 0) > Number(value.maxItems ?? 65536)) throw new Error('Invalid array bounds');
       return Object.freeze({ type, items: checkedSchema(value.items, depth + 1), ...(value.minItems === undefined ? {} : { minItems: value.minItems as number }), ...(value.maxItems === undefined ? {} : { maxItems: value.maxItems as number }) });
     }
-    case 'string': case 'integer': {
+    case 'string': case 'integer': case 'number': {
       const allowed = type === 'string' ? ['type', 'enum', 'minLength', 'maxLength'] : ['type', 'enum', 'minimum', 'maximum']; keys(value, allowed);
-      if (value.enum !== undefined && (!Array.isArray(value.enum) || !value.enum.length || value.enum.length > 128 || value.enum.some(item => type === 'string' ? typeof item !== 'string' : !Number.isSafeInteger(item)))) throw new Error('Invalid schema enumeration');
-      for (const key of allowed.slice(2)) if (value[key] !== undefined && !(type === 'string' ? bounded(value[key]) : Number.isSafeInteger(value[key]))) throw new Error('Invalid schema bound');
+      if (value.enum !== undefined && (!Array.isArray(value.enum) || !value.enum.length || value.enum.length > 128 || value.enum.some(item => type === 'string' ? typeof item !== 'string' : !schemaNumber(item, type)))) throw new Error('Invalid schema enumeration');
+      for (const key of allowed.slice(2)) if (value[key] !== undefined && !(type === 'string' ? bounded(value[key]) : schemaNumber(value[key], type))) throw new Error('Invalid schema bound');
       const low = type === 'string' ? 'minLength' : 'minimum'; const high = type === 'string' ? 'maxLength' : 'maximum';
       if (value[low] !== undefined && value[high] !== undefined && Number(value[low]) > Number(value[high])) throw new Error('Inverted schema bounds');
       return Object.freeze({ ...value, ...(value.enum ? { enum: Object.freeze([...(value.enum as unknown[])]) } : {}) }) as unknown as DataSchema;
@@ -63,6 +75,7 @@ function matches(schema: DataSchema, value: unknown): boolean {
     case 'object': return record(value) && Object.keys(value).every(key => own(schema.properties, key) && matches(schema.properties[key]!, value[key])) && schema.required.every(key => own(value, key));
     case 'array': return Array.isArray(value) && value.length >= (schema.minItems ?? 0) && value.length <= (schema.maxItems ?? 65536) && value.every(item => matches(schema.items, item));
     case 'string': { if (typeof value !== 'string') return false; const length = [...value].length; return length >= (schema.minLength ?? 0) && length <= (schema.maxLength ?? 65536) && (!schema.enum || schema.enum.includes(value)); }
+    case 'number': return schemaNumber(value, 'number') && (value as number) >= (schema.minimum ?? -Number.MAX_SAFE_INTEGER) && (value as number) <= (schema.maximum ?? Number.MAX_SAFE_INTEGER) && (!schema.enum || schema.enum.includes(value as number));
     case 'integer': return Number.isSafeInteger(value) && (value as number) >= (schema.minimum ?? Number.MIN_SAFE_INTEGER) && (value as number) <= (schema.maximum ?? Number.MAX_SAFE_INTEGER) && (!schema.enum || schema.enum.includes(value as number));
     case 'boolean': return typeof value === 'boolean';
     case 'null': return value === null;
@@ -107,7 +120,7 @@ export function prepareDeterministic(criterion: AcceptanceCriterion): Acceptance
     if (typeof p.trim !== 'boolean' || !['none', 'NFC'].includes(p.unicode) || !['sensitive', 'ascii-insensitive'].includes(p.case) || !['preserve', 'lf'].includes(p.newlines)) throw new Error('Invalid normalization policy');
   } else {
     if (p !== undefined) throw new Error('Policy is unsupported for this verifier');
-    if (criterion.verifierId === 'json.schema') checkedSchema(strictJson(criterion.expected));
+    if (criterion.verifierId === 'json.schema') checkedSchema(strictJson(criterion.expected, 'decimal'));
   }
   return p === undefined ? undefined : Object.freeze({ ...p });
 }
@@ -117,7 +130,7 @@ export function deterministicDecision(criterion: AcceptanceCriterion, output: st
     case 'text.includes': return output.includes(criterion.expected);
     case 'text.normalized': return normalize(output, criterion.policy as TextNormalizationPolicy) === normalize(criterion.expected, criterion.policy as TextNormalizationPolicy);
     case 'number.close': try { return close(criterion.expected, output, criterion.policy as NumericPolicy); } catch { return false; }
-    case 'json.schema': try { return matches(checkedSchema(strictJson(criterion.expected)), strictJson(output)); } catch { return false; }
+    case 'json.schema': try { return matches(checkedSchema(strictJson(criterion.expected, 'decimal')), strictJson(output, 'decimal')); } catch { return false; }
     default: return undefined;
   }
 }

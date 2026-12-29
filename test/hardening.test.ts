@@ -146,7 +146,7 @@ test('normalization is explicit and never substitutes for general semantic meani
 });
 test('invalid, unknown and unbounded policies are rejected before any agent invocation', async () => {
   const f = fixture('READY');
-  for (const criterion of [reference('{}', 'json.schema'), reference('{"type":"number"}', 'json.schema'), { ...reference('1', 'number.close'), policy: { ...decimal, relativeTolerance: '1.1' } }, { ...reference('1', 'number.close'), policy: { ...decimal, absoluteTolerance: '-1' } }, { ...reference(), policy: decimal }]) {
+  for (const criterion of [reference('{}', 'json.schema'), reference('{"type":"unsupported"}', 'json.schema'), { ...reference('1', 'number.close'), policy: { ...decimal, relativeTolerance: '1.1' } }, { ...reference('1', 'number.close'), policy: { ...decimal, absoluteTolerance: '-1' } }, { ...reference(), policy: decimal }]) {
     await assert.rejects(f.engine.run([{ ...task, acceptanceCriteria: [criterion] }]));
   }
   assert.equal(f.calls(), 0);
