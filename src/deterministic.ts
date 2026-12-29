@@ -11,9 +11,11 @@ const record = (value: unknown): value is Record<string, unknown> => !!value
     && typeof value === 'object'
     && !Array.isArray(value);
 const own = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
-const keys = (value: object, allowed: string[]) => { if (Object.keys(value).some(key => !allowed.includes(key))) {
-    throw new Error('Unsupported policy field');
-} };
+const keys = (value: object, allowed: string[]) => {
+    if (Object.keys(value).some(key => !allowed.includes(key))) {
+        throw new Error('Unsupported policy field');
+    }
+};
 const badKeys = new Set([
     '__proto__', 'constructor', 'prototype'
 ]);
@@ -91,9 +93,11 @@ function schemaNumber(value: unknown, type: string): value is number {
         return false;
     }
 }
-function bounded(value: unknown): value is number { return Number.isSafeInteger(value)
-    && (value as number) >= 0
-    && (value as number) <= 65536; }
+function bounded(value: unknown): value is number {
+    return Number.isSafeInteger(value)
+        && (value as number) >= 0
+        && (value as number) <= 65536;
+}
 export function checkedSchema(value: unknown, depth = 0): DataSchema {
     if (depth > 12 || !record(value)) {
         throw new Error('Invalid schema');
@@ -135,7 +139,7 @@ export function checkedSchema(value: unknown, depth = 0): DataSchema {
             if ((value.minItems !== undefined
                 && !bounded(value.minItems))
                 || (value.maxItems !== undefined
-                && !bounded(value.maxItems))
+                    && !bounded(value.maxItems))
                 || Number(value.minItems ?? 0) > Number(value.maxItems ?? 65536)) {
                 throw new Error('Invalid array bounds');
             }
@@ -158,9 +162,9 @@ export function checkedSchema(value: unknown, depth = 0): DataSchema {
             keys(value, allowed);
             if (value.enum !== undefined
                 && (!Array.isArray(value.enum)
-                || !value.enum.length
-                || value.enum.length > 128
-                || value.enum.some(item => type === 'string' ? typeof item !== 'string' : !schemaNumber(item, type)))) {
+                    || !value.enum.length
+                    || value.enum.length > 128
+                    || value.enum.some(item => type === 'string' ? typeof item !== 'string' : !schemaNumber(item, type)))) {
                 throw new Error('Invalid schema enumeration');
             }
             for (const key of allowed.slice(2))
@@ -198,7 +202,7 @@ function matches(schema: DataSchema, value: unknown): boolean {
     switch (schema.type) {
         case 'object': return record(value)
             && Object.keys(value).every(key => own(schema.properties, key)
-            && matches(schema.properties[key]!, value[key]))
+                && matches(schema.properties[key]!, value[key]))
             && schema.required.every(key => own(value, key));
         case 'array': return Array.isArray(value)
             && value.length >= (schema.minItems ?? 0)
@@ -214,18 +218,18 @@ function matches(schema: DataSchema, value: unknown): boolean {
             return length >= (schema.minLength ?? 0)
                 && length <= (schema.maxLength ?? 65536)
                 && (!schema.enum
-                || schema.enum.includes(value));
+                    || schema.enum.includes(value));
         }
         case 'number': return schemaNumber(value, 'number')
             && (value as number) >= (schema.minimum ?? -Number.MAX_SAFE_INTEGER)
             && (value as number) <= (schema.maximum ?? Number.MAX_SAFE_INTEGER)
             && (!schema.enum
-            || schema.enum.includes(value as number));
+                || schema.enum.includes(value as number));
         case 'integer': return Number.isSafeInteger(value)
             && (value as number) >= (schema.minimum ?? Number.MIN_SAFE_INTEGER)
             && (value as number) <= (schema.maximum ?? Number.MAX_SAFE_INTEGER)
             && (!schema.enum
-            || schema.enum.includes(value as number));
+                || schema.enum.includes(value as number));
         case 'boolean': return typeof value === 'boolean';
         case 'null': return value === null;
     }
@@ -355,9 +359,11 @@ export function deterministicDecision(criterion: AcceptanceCriterion, output: st
         default: return undefined;
     }
 }
-export function isDeterministic(id: string): boolean { return [
-    'text.equals', 'text.includes', 'text.normalized', 'number.close', 'number.collection', 'json.schema'
-].includes(id); }
+export function isDeterministic(id: string): boolean {
+    return [
+        'text.equals', 'text.includes', 'text.normalized', 'number.close', 'number.collection', 'json.schema'
+    ].includes(id);
+}
 function builtIn(id: string, description: string): Verifier {
     return Object.freeze<Verifier>({
         id, async verify({ criterion, output, signal }): Promise<VerifierResult> {

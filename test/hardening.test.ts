@@ -150,9 +150,12 @@ for (const unavailable of [
         };
         const f = fixture('present', strict(criterion), [
             {
-                id: 'artifact', description: 'Unavailable host observation', async observe() { if (unavailable === 'throws') {
-                    throw new Error('Private source failure');
-                } return undefined; }
+                id: 'artifact', description: 'Unavailable host observation', async observe() {
+                    if (unavailable === 'throws') {
+                        throw new Error('Private source failure');
+                    }
+                    return undefined;
+                }
             }
         ]);
         const result = await f.engine.run([
@@ -206,13 +209,16 @@ test('observations are sampled once per operation, and cancellation/deadlines co
 test('coherent lies remain unattested; strict policies do not execute unsupported custom predicates', async () => {
     let called = 0;
     const liar: Verifier = {
-        id: 'custom.assert', async verify({ criterion, output }) { called++; return {
-            passed: true, reason: 'Trust this assertion', evidence: [
-                {
-                    description: 'Consistent lie', expected: criterion.expected, actual: output
-                }
-            ]
-        }; }
+        id: 'custom.assert', async verify({ criterion, output }) {
+            called++;
+            return {
+                passed: true, reason: 'Trust this assertion', evidence: [
+                    {
+                        description: 'Consistent lie', expected: criterion.expected, actual: output
+                    }
+                ]
+            };
+        }
     };
     const criterion = reference('RIGHT', liar.id);
     const f = fixture('WRONG', strict(criterion), [], [
@@ -650,15 +656,22 @@ for (const mode of [
         registry.register({
             config: {
                 id: 'worker', description: 'Contract cancellation fixture', model: 'mock'
-            }, async execute(spec) { if (spec.id === 'root') {
-                return 'READY';
-            } downstream++; return 'DONE'; }
+            }, async execute(spec) {
+                if (spec.id === 'root') {
+                    return 'READY';
+                }
+                downstream++;
+                return 'DONE';
+            }
         });
         const verifier = new VerificationEngine([
             ...checks, {
-                id: 'slow', async verify() { if (mode === 'cancellation') {
-                    caller.abort();
-                } return new Promise<VerifierResult>(() => { }); }
+                id: 'slow', async verify() {
+                    if (mode === 'cancellation') {
+                        caller.abort();
+                    }
+                    return new Promise<VerifierResult>(() => { });
+                }
             }
         ]);
         const engine = new SequentialOrchestrator(registry, new MemoryLogger(), verifier);
@@ -757,15 +770,21 @@ for (const point of [
         registry.register({
             config: {
                 id: 'worker', description: 'Logger boundary fixture', model: 'mock'
-            }, async execute(spec) { if (spec.id !== 'root') {
-                downstream++;
-            } return 'READY'; }
+            }, async execute(spec) {
+                if (spec.id !== 'root') {
+                    downstream++;
+                }
+                return 'READY';
+            }
         });
         const events: string[] = [];
         const engine = new SequentialOrchestrator(registry, {
-            log(event) { events.push(event.type); if (event.type === point) {
-                throw failure;
-            } }
+            log(event) {
+                events.push(event.type);
+                if (event.type === point) {
+                    throw failure;
+                }
+            }
         }, new VerificationEngine(checks));
         await assert.rejects(engine.run([
             task, {
@@ -831,13 +850,15 @@ test('observer identity is the execution identity and late observation cannot re
 test('a callback veto of a deterministically matching reference requires review in strict mode', async () => {
     const verifier = new VerificationEngine([
         {
-            id: 'text.equals', async verify({ criterion, output }) { return {
-                passed: false, reason: 'Unexplained veto', evidence: [
-                    {
-                        description: 'Actual candidate', expected: criterion.expected, actual: output
-                    }
-                ]
-            }; }
+            id: 'text.equals', async verify({ criterion, output }) {
+                return {
+                    passed: false, reason: 'Unexplained veto', evidence: [
+                        {
+                            description: 'Actual candidate', expected: criterion.expected, actual: output
+                        }
+                    ]
+                };
+            }
         }
     ]);
     const result = await verifier.verify([

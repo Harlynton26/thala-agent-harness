@@ -71,17 +71,21 @@ function shape(value: unknown, keys: readonly string[]): asserts value is Record
         throw new Error('Unsupported configuration field');
     }
 }
-function text(value: unknown, max: number): asserts value is string { if (typeof value !== 'string'
-    || !value.trim()
-    || value.length > max) {
-    throw new Error('Missing or oversized configuration text');
-} }
-function capabilities(value: unknown): asserts value is ConnectionCapability[] { if (!Array.isArray(value)
-    || !value.length
-    || new Set(value).size !== value.length
-    || value.some(item => !connectionCapabilities.includes(item))) {
-    throw new Error('Unsupported connection capability');
-} }
+function text(value: unknown, max: number): asserts value is string {
+    if (typeof value !== 'string'
+        || !value.trim()
+        || value.length > max) {
+        throw new Error('Missing or oversized configuration text');
+    }
+}
+function capabilities(value: unknown): asserts value is ConnectionCapability[] {
+    if (!Array.isArray(value)
+        || !value.length
+        || new Set(value).size !== value.length
+        || value.some(item => !connectionCapabilities.includes(item))) {
+        throw new Error('Unsupported connection capability');
+    }
+}
 function boundedData(value: unknown, depth = 0): void {
     if (depth > 16) {
         throw new Error('Configuration nesting exceeds limit');
@@ -130,8 +134,8 @@ export function validateConfiguration(value: unknown, connections: readonly Host
             || !id(binding.provider)
             || typeof binding.enabled !== 'boolean'
             || ![
-            'offline', 'live'
-        ].includes(binding.mode)
+                'offline', 'live'
+            ].includes(binding.mode)
             || binding.permissions !== 'read-only'
             || typeof binding.createAdapter !== 'function') {
             throw new Error('Invalid host connection');
@@ -157,7 +161,7 @@ export function validateConfiguration(value: unknown, connections: readonly Host
             || agent.provider !== binding.provider
             || !binding.enabled
             || binding.mode === 'live'
-            && binding.authorizedForLiveRequests !== true) {
+                && binding.authorizedForLiveRequests !== true) {
             throw new Error('Connection unavailable or host permission missing');
         }
         if (!agent.capabilities.includes('text-output')
@@ -198,22 +202,26 @@ export function validateConfiguration(value: unknown, connections: readonly Host
             if (task.pauseBefore !== undefined
                 && typeof task.pauseBefore !== 'boolean'
                 || task.timeoutMs !== undefined
-                && (!Number.isInteger(task.timeoutMs)
-                || (task.timeoutMs as number) < 0
-                || (task.timeoutMs as number) > 60000)) {
+                    && (!Number.isInteger(task.timeoutMs)
+                        || (task.timeoutMs as number) < 0
+                        || (task.timeoutMs as number) > 60000)) {
                 throw new Error('Invalid task boundary or deadline');
             }
-            const prepare = (criteria: unknown) => { if (!Array.isArray(criteria)
-                || !criteria.length
-                || criteria.length > 4) {
-                throw new Error('Explicit acceptance criteria required');
-            } const prepared = verifier.prepare(criteria); if (prepared.some(item => !item.referenceId
-                || item.expected.length > 1024
-                || ![
-                'text.equals', 'text.normalized', 'number.close', 'number.collection', 'json.schema'
-            ].includes(item.verifierId))) {
-                throw new Error('Established deterministic acceptance criteria required');
-            } };
+            const prepare = (criteria: unknown) => {
+                if (!Array.isArray(criteria)
+                    || !criteria.length
+                    || criteria.length > 4) {
+                    throw new Error('Explicit acceptance criteria required');
+                }
+                const prepared = verifier.prepare(criteria);
+                if (prepared.some(item => !item.referenceId
+                    || item.expected.length > 1024
+                    || ![
+                        'text.equals', 'text.normalized', 'number.close', 'number.collection', 'json.schema'
+                    ].includes(item.verifierId))) {
+                    throw new Error('Established deterministic acceptance criteria required');
+                }
+            };
             prepare(task.acceptanceCriteria);
             if (task.handoffFrom !== undefined) {
                 if (!earlier.has(task.handoffFrom as string)
@@ -231,15 +239,17 @@ export function validateConfiguration(value: unknown, connections: readonly Host
     return JSON.parse(JSON.stringify(value)) as HarnessConfiguration;
 }
 export function workflowPlan(workflow: WorkflowDefinition): TaskSpec[] { return workflow.tasks.map(({ pauseBefore: _pause, ...task }) => task); }
-export function workflowPolicy(workflow: WorkflowDefinition): OrchestrationPolicy { return {
-    requireTaskPolicies: true, tasks: workflow.tasks.map(task => ({
-        taskId: task.id, acceptanceCriteria: task.acceptanceCriteria, ...(task.handoffFrom ? {
-            handoff: {
-                fromTaskId: task.handoffFrom, acceptanceCriteria: task.handoffContract!
-            }
-        } : {})
-    }))
-}; }
+export function workflowPolicy(workflow: WorkflowDefinition): OrchestrationPolicy {
+    return {
+        requireTaskPolicies: true, tasks: workflow.tasks.map(task => ({
+            taskId: task.id, acceptanceCriteria: task.acceptanceCriteria, ...(task.handoffFrom ? {
+                handoff: {
+                    fromTaskId: task.handoffFrom, acceptanceCriteria: task.handoffContract!
+                }
+            } : {})
+        }))
+    };
+}
 export function configuredRegistry(configuration: HarnessConfiguration, connections: readonly HostConnection[], exchange?: (message: AgentExchange, context: ExecutionContext) => void): AgentRegistry {
     configuration = validateConfiguration(configuration, connections, new VerificationEngine([
         textEqualsVerifier, numericVerifier, numericCollectionVerifier, normalizedTextVerifier, jsonSchemaVerifier
@@ -250,7 +260,7 @@ export function configuredRegistry(configuration: HarnessConfiguration, connecti
         if (!binding?.enabled
             || binding.permissions !== 'read-only'
             || binding.mode === 'live'
-            && binding.authorizedForLiveRequests !== true) {
+                && binding.authorizedForLiveRequests !== true) {
             throw new Error('Host connection authorization required');
         }
         const delegate = new AdapterAgent({

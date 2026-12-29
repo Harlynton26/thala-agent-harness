@@ -109,11 +109,14 @@ export class CommandController {
                 ], provider: 'offline', mode: 'offline', enabled: true, permissions: 'read-only', capabilities: [
                     ...connectionCapabilities
                 ], createAdapter: () => ({
-                    generate: async (request) => { await delay(this.pacing.agentMs, undefined, {
-                        signal: request.signal
-                    }); return {
-                        text: request.input
-                    }; }
+                    generate: async (request) => {
+                        await delay(this.pacing.agentMs, undefined, {
+                            signal: request.signal
+                        });
+                        return {
+                            text: request.input
+                        };
+                    }
                 })
             }, ...[
                 'codex-cli', 'openai-api', 'openrouter-api', 'gemini-api', 'ollama-api'
@@ -205,13 +208,18 @@ export class CommandController {
             connections: () => this.connections, current: () => this.configurationSnapshot(), configure: c => this.configure(c)
         });
     }
-    private verifier(): VerificationEngine { return new VerificationEngine([
-        textEqualsVerifier, numericVerifier, numericCollectionVerifier, normalizedTextVerifier, jsonSchemaVerifier
-    ].map(verifier => ({
-        id: verifier.id, verify: async (context) => { await delay(this.pacing.verifierMs, undefined, {
-            signal: context.signal
-        }); return verifier.verify(context); }
-    }))); }
+    private verifier(): VerificationEngine {
+        return new VerificationEngine([
+            textEqualsVerifier, numericVerifier, numericCollectionVerifier, normalizedTextVerifier, jsonSchemaVerifier
+        ].map(verifier => ({
+            id: verifier.id, verify: async (context) => {
+                await delay(this.pacing.verifierMs, undefined, {
+                    signal: context.signal
+                });
+                return verifier.verify(context);
+            }
+        })));
+    }
     private validate(value: unknown): HarnessConfiguration { return validateConfiguration(value, this.connections, this.verifier()); }
     snapshot(): Snapshot {
         const config = this.run?.configuration ?? this.configuration;
@@ -247,20 +255,28 @@ export class CommandController {
         this.publish();
     }
     hasWorkflow(id: string): boolean { return this.configuration.workflows.some(item => item.id === id); }
-    select(id: string): void { if (this.aborter) {
-        throw new Error('A workflow is active');
-    } const run = this.runs.get(id); if (!run) {
-        throw new Error('Unknown run');
-    } this.run = run; this.publish(); }
+    select(id: string): void {
+        if (this.aborter) {
+            throw new Error('A workflow is active');
+        }
+        const run = this.runs.get(id);
+        if (!run) {
+            throw new Error('Unknown run');
+        }
+        this.run = run;
+        this.publish();
+    }
     subscribe(listener: (snapshot: Snapshot) => void): () => void { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
-    private publish(): void { for (const listener of this.listeners) {
-        try {
-            listener(this.snapshot());
+    private publish(): void {
+        for (const listener of this.listeners) {
+            try {
+                listener(this.snapshot());
+            }
+            catch {
+                this.listeners.delete(listener);
+            }
         }
-        catch {
-            this.listeners.delete(listener);
-        }
-    } }
+    }
     private append(run: RunView, fields: Omit<RoomEntry, 'sequence' | 'timestamp' | 'redacted'>): void {
         const cleaned = this.history.sanitize(fields);
         const entry: RoomEntry = {
@@ -273,9 +289,13 @@ export class CommandController {
         this.publish();
     }
     configurationSnapshot(): HarnessConfiguration { return structuredClone(this.configuration); }
-    recordDevelopment(runId: string, fields: Omit<RoomEntry, 'sequence' | 'timestamp' | 'redacted'>): void { const run = this.runs.get(runId); if (!run) {
-        throw new Error('Unknown development run');
-    } this.append(run, fields); }
+    recordDevelopment(runId: string, fields: Omit<RoomEntry, 'sequence' | 'timestamp' | 'redacted'>): void {
+        const run = this.runs.get(runId);
+        if (!run) {
+            throw new Error('Unknown development run');
+        }
+        this.append(run, fields);
+    }
     start(id: WorkflowId, host: {
         runId?: string;
         configuration?: HarnessConfiguration;
@@ -311,13 +331,15 @@ export class CommandController {
         const starts = new Map<string, number>();
         let currentTask = '';
         let roomStorageFailed = false;
-        const append = (fields: Omit<RoomEntry, 'sequence' | 'timestamp' | 'redacted'>) => { try {
-            this.append(run, fields);
-        }
-        catch {
-            roomStorageFailed = true;
-            throw new Error('Required room history failed');
-        } };
+        const append = (fields: Omit<RoomEntry, 'sequence' | 'timestamp' | 'redacted'>) => {
+            try {
+                this.append(run, fields);
+            }
+            catch {
+                roomStorageFailed = true;
+                throw new Error('Required room history failed');
+            }
+        };
         const registry = configuredRegistry(config, this.connections, message => {
             if (message.handoff !== undefined) {
                 append({
@@ -368,16 +390,22 @@ export class CommandController {
                 }
             ]))
         }, {
-            beforeTask: async (task, context) => { if (workflow.tasks.find(item => item.id === task.id)?.pauseBefore) {
-                await this.boundary(run, task.id, context, append);
-            } }
+            beforeTask: async (task, context) => {
+                if (workflow.tasks.find(item => item.id === task.id)?.pauseBefore) {
+                    await this.boundary(run, task.id, context, append);
+                }
+            }
         });
         this.pending = engine.run(workflowPlan(workflow), {
             signal: aborter.signal, timeoutMs: host.timeoutMs ?? 120000, taskTimeoutMs: host.taskTimeoutMs ?? 6000
         })
-            .then(result => { if (roomStorageFailed) {
-            throw new Error();
-        } run.result = result; run.status = result.status; })
+            .then(result => {
+            if (roomStorageFailed) {
+                throw new Error();
+            }
+            run.result = result;
+            run.status = result.status;
+        })
             .catch(() => { run.status = 'error'; run.error = 'The engine or required history could not settle this run. Reconciliation may be required.'; })
             .finally(() => {
             run.durationMs = performance.now() - began;
@@ -439,20 +467,23 @@ export class CommandController {
         });
         this.continueBoundary();
     }
-    cancel(): void { if (!this.aborter) {
-        throw new Error('No active workflow');
-    } try {
-        if (this.run) {
-            this.append(this.run, {
-                kind: 'human', role: 'human', text: 'Run cancellation requested.', detail: {
-                    action: 'cancel'
-                }
-            });
+    cancel(): void {
+        if (!this.aborter) {
+            throw new Error('No active workflow');
+        }
+        try {
+            if (this.run) {
+                this.append(this.run, {
+                    kind: 'human', role: 'human', text: 'Run cancellation requested.', detail: {
+                        action: 'cancel'
+                    }
+                });
+            }
+        }
+        finally {
+            this.aborter.abort();
         }
     }
-    finally {
-        this.aborter.abort();
-    } }
     async settled(): Promise<void> { await this.pending; }
     async close(): Promise<void> {
         this.aborter?.abort();

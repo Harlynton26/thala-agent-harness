@@ -58,11 +58,14 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 const verifierIds = [
     'text.equals', 'number.close', 'number.collection', 'text.normalized', 'json.schema'
 ];
-function freeze<T>(value: T): T { if (value && typeof value === 'object') {
-    for (const item of Object.values(value))
-        freeze(item);
-    Object.freeze(value);
-} return value; }
+function freeze<T>(value: T): T {
+    if (value && typeof value === 'object') {
+        for (const item of Object.values(value))
+            freeze(item);
+        Object.freeze(value);
+    }
+    return value;
+}
 function checks(observers: VerificationObserver[]) {
     return new VerificationEngine(verifierIds.map(id => id === 'number.collection' ? numericCollectionVerifier : ({
         id, async verify({ criterion, output }: {
@@ -120,10 +123,10 @@ export class VerifiedOrchestrator {
             const prepared = verifier.prepare(criteria);
             if (prepared.length > 8
                 || prepared.some(c => !c.referenceId
-                || c.expected.length > 8192
-                || !verifierIds.includes(c.verifierId)
-                || !external
-                && c.observationId)) {
+                    || c.expected.length > 8192
+                    || !verifierIds.includes(c.verifierId)
+                    || !external
+                        && c.observationId)) {
                 throw new Error('Established supported deterministic requirements required');
             }
             for (const c of prepared) {
@@ -155,7 +158,7 @@ export class VerifiedOrchestrator {
             }
             if (operation.repeatability === 'non-repeatable'
                 && !acceptanceCriteria.some(c => c.observationId
-                && readers.get(c.observationId)?.source.freshness === 'changed-after-dispatch')) {
+                    && readers.get(c.observationId)?.source.freshness === 'changed-after-dispatch')) {
                 throw new Error('Non-repeatable operations require independently observed changed evidence');
             }
             let handoff: TaskPolicy['handoff'];
@@ -319,16 +322,22 @@ export class VerifiedOrchestrator {
                 }))
             };
             const engine = new SequentialOrchestrator(registry, {
-                log: event => { runId = event.runId; started = true; if (event.type === 'run.started') {
-                    history!.record('verified.required', {
-                        runId
-                    }, {
-                        policySha256: this.policySha256
-                    });
-                } if (event.type === 'task.verified') {
-                    validate(evidence.filter(r => r.validity === 'run'
-                        || r.taskId === event.taskId));
-                } this.logger.log(event); }
+                log: event => {
+                    runId = event.runId;
+                    started = true;
+                    if (event.type === 'run.started') {
+                        history!.record('verified.required', {
+                            runId
+                        }, {
+                            policySha256: this.policySha256
+                        });
+                    }
+                    if (event.type === 'task.verified') {
+                        validate(evidence.filter(r => r.validity === 'run'
+                            || r.taskId === event.taskId));
+                    }
+                    this.logger.log(event);
+                }
             }, verifier, host, {
                 history, operations: Object.fromEntries(this.tasks.map(t => [
                     t.taskId, t.operation
@@ -359,7 +368,7 @@ export class VerifiedOrchestrator {
                 }
                 else if (issue
                     || 'verification' in failure
-                    && failure.verification.status === 'review_required') {
+                        && failure.verification.status === 'review_required') {
                     status = 'review_required';
                 }
                 else if (failure.failureKind === 'verification'

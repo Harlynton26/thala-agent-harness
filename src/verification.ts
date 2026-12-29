@@ -169,8 +169,8 @@ export class VerificationEngine {
         if (typeof requireDeterministic !== 'boolean'
             || typeof requireReferences !== 'boolean'
             || ![
-            'candidate', 'handoff'
-        ].includes(subject)) {
+                'candidate', 'handoff'
+            ].includes(subject)) {
             throw new Error('Invalid verification requirements');
         }
         let executionIdentity: VerificationOptions['identity'];
@@ -214,9 +214,9 @@ export class VerificationEngine {
                     control.throwIfStopped();
                     if ((requireDeterministic
                         && (!isDeterministic(criterion.verifierId)
-                        || criterion.verifierId === 'text.includes'))
+                            || criterion.verifierId === 'text.includes'))
                         || (requireReferences
-                        && !criterion.referenceId)) {
+                            && !criterion.referenceId)) {
                         results.push(Object.freeze({
                             ...identity, status: 'review_required', reason: 'Established reference and engine-supported deterministic decision required; human review needed', evidence: Object.freeze([]), provenance: stamp()
                         }));

@@ -58,16 +58,18 @@ export interface DefinitionList {
 }
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const id = (v: unknown) => typeof v === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(v);
-function fields(v: unknown, keys: string[]): asserts v is Record<string, unknown> { if (!v
-    || typeof v !== 'object'
-    || Array.isArray(v)
-    || ![
-    Object.prototype, null
-].includes(Object.getPrototypeOf(v))
-    || Object.values(Object.getOwnPropertyDescriptors(v)).some(x => !('value' in x))
-    || Object.keys(v).some(k => !keys.includes(k))) {
-    throw Error('Unsupported definition field. Credentials, commands and authority are not portable.');
-} }
+function fields(v: unknown, keys: string[]): asserts v is Record<string, unknown> {
+    if (!v
+        || typeof v !== 'object'
+        || Array.isArray(v)
+        || ![
+            Object.prototype, null
+        ].includes(Object.getPrototypeOf(v))
+        || Object.values(Object.getOwnPropertyDescriptors(v)).some(x => !('value' in x))
+        || Object.keys(v).some(k => !keys.includes(k))) {
+        throw Error('Unsupported definition field. Credentials, commands and authority are not portable.');
+    }
+}
 export function validateDefinition(text: string): DefinitionBundle {
     if (typeof text !== 'string' || Buffer.byteLength(text) > 32768) {
         throw Error('Definition exceeds 32 KiB');
@@ -220,7 +222,7 @@ export function validateDefinition(text: string): DefinitionBundle {
             || !team.agentIds.length
             || new Set(team.agentIds).size !== team.agentIds.length
             || team.agentIds.some(member => typeof member !== 'string'
-            || !agentIds.has(member))) {
+                || !agentIds.has(member))) {
             throw Error('Invalid team identity or member reference');
         }
         teams.add(team.id as string);
@@ -258,36 +260,60 @@ export class DefinitionLibrary {
             this.revision++;
         }
     }
-    private check(text: string) { const bundle = validateDefinition(text); const cleaned = this.history.sanitize(bundle); const strings: string[] = []; const collect = (v: unknown): void => { if (typeof v === 'string') {
-        strings.push(v);
+    private check(text: string) {
+        const bundle = validateDefinition(text);
+        const cleaned = this.history.sanitize(bundle);
+        const strings: string[] = [];
+        const collect = (v: unknown): void => {
+            if (typeof v === 'string') {
+                strings.push(v);
+            }
+            else if (v && typeof v === 'object') {
+                Object.values(v).forEach(collect);
+            }
+        };
+        collect(bundle);
+        const secrets = Object.entries(process.env).filter(([key, value]) => /(?:TOKEN|SECRET|PASSWORD|CREDENTIAL|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|AUTH|COOKIE|SESSION)/i.test(key)
+            && value
+            && value.length >= 4).map(([, value]) => value!);
+        if (cleaned.redacted
+            || secrets.some(secret => strings.some(value => value.includes(secret)))) {
+            throw Error('Remove credentials or sensitive values before importing');
+        }
+        return bundle;
     }
-    else if (v && typeof v === 'object') {
-        Object.values(v).forEach(collect);
-    } }; collect(bundle); const secrets = Object.entries(process.env).filter(([key, value]) => /(?:TOKEN|SECRET|PASSWORD|CREDENTIAL|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|AUTH|COOKIE|SESSION)/i.test(key)
-        && value
-        && value.length >= 4).map(([, value]) => value!); if (cleaned.redacted
-        || secrets.some(secret => strings.some(value => value.includes(secret)))) {
-        throw Error('Remove credentials or sensitive values before importing');
-    } return bundle; }
-    list(): DefinitionList { return {
-        revision: this.revision, items: this.saved.map(b => ({
-            id: b.id, name: b.name, version: b.version, agents: b.configuration.agents.length, teams: b.teams.length, workflows: b.configuration.workflows.length, agentSummaries: b.configuration.agents.map(({ instructions: _i, capabilities: _c, ...a }) => a), teamSummaries: structuredClone(b.teams)
-        }))
-    }; }
-    export(id: string, version: string) { const b = this.saved.find(x => x.id === id
-        && x.version === version); if (!b) {
-        throw Error('Unknown saved definition');
-    } const clean = this.check(JSON.stringify(b)); return structuredClone(clean); }
-    private configuration(b: DefinitionBundle): HarnessConfiguration { if (b.configuration.workflows.length) {
-        return b.configuration;
-    } const c = this.host.current(); const agents = new Map(c.agents.map(a => [
-        a.id, a
-    ])); for (const a of b.configuration.agents)
-        agents.set(a.id, a); return {
-        agents: [
-            ...agents.values()
-        ], workflows: c.workflows
-    }; }
+    list(): DefinitionList {
+        return {
+            revision: this.revision, items: this.saved.map(b => ({
+                id: b.id, name: b.name, version: b.version, agents: b.configuration.agents.length, teams: b.teams.length, workflows: b.configuration.workflows.length, agentSummaries: b.configuration.agents.map(({ instructions: _i, capabilities: _c, ...a }) => a), teamSummaries: structuredClone(b.teams)
+            }))
+        };
+    }
+    export(id: string, version: string) {
+        const b = this.saved.find(x => x.id === id
+            && x.version === version);
+        if (!b) {
+            throw Error('Unknown saved definition');
+        }
+        const clean = this.check(JSON.stringify(b));
+        return structuredClone(clean);
+    }
+    private configuration(b: DefinitionBundle): HarnessConfiguration {
+        if (b.configuration.workflows.length) {
+            return b.configuration;
+        }
+        const c = this.host.current();
+        const agents = new Map(c.agents.map(a => [
+            a.id, a
+        ]));
+        for (const a of b.configuration.agents)
+            agents.set(a.id, a);
+        return {
+            agents: [
+                ...agents.values()
+            ], workflows: c.workflows
+        };
+    }
     preview(text: string, mode: 'store' | 'activate' = 'store'): DefinitionPreview {
         if (mode !== 'store' && mode !== 'activate') {
             throw Error('Unsupported preview mode');
@@ -295,45 +321,55 @@ export class DefinitionLibrary {
         const b = this.check(text);
         if (mode === 'store'
             && (this.saved.length >= 32
-            || this.saved.some(x => x.id === b.id
-            && x.version === b.version))) {
+                || this.saved.some(x => x.id === b.id
+                    && x.version === b.version))) {
             throw Error('Version already exists or library is full; choose a new version');
         }
         const config = mode === 'activate' ? this.configuration(b) : b.configuration;
-        const compatibility = b.configuration.agents.map(a => { const h = this.host.connections().find(x => x.id === a.connectionId); const base = {
-            agentId: a.id, mode: h?.mode ?? 'unknown' as const
-        }; if (!h) {
-            return this.host.connections().some(x => x.provider === a.provider) ? {
-                ...base, status: 'unconfigured' as const, reason: 'Provider adapter exists, but this connection is not configured.'
-            } : {
-                ...base, status: 'incompatible' as const, reason: 'No installed adapter advertises this provider.'
+        const compatibility = b.configuration.agents.map(a => {
+            const h = this.host.connections().find(x => x.id === a.connectionId);
+            const base = {
+                agentId: a.id, mode: h?.mode ?? 'unknown' as const
             };
-        } if (h.provider !== a.provider
-            || a.capabilities.some(c => !h.capabilities.includes(c))
-            || h.models
-            && !h.models.includes(a.model)) {
+            if (!h) {
+                return this.host.connections().some(x => x.provider === a.provider) ? {
+                    ...base, status: 'unconfigured' as const, reason: 'Provider adapter exists, but this connection is not configured.'
+                } : {
+                    ...base, status: 'incompatible' as const, reason: 'No installed adapter advertises this provider.'
+                };
+            }
+            if (h.provider !== a.provider
+                || a.capabilities.some(c => !h.capabilities.includes(c))
+                || h.models
+                    && !h.models.includes(a.model)) {
+                return {
+                    ...base, status: 'incompatible' as const, reason: 'Provider, model or capabilities do not match the installed connection.'
+                };
+            }
+            if (h.readiness === 'unsupported') {
+                return {
+                    ...base, status: 'incompatible' as const, reason: 'This runtime integration cannot enforce proposal-only permissions.'
+                };
+            }
+            if (h.readiness === 'credentials_missing') {
+                return {
+                    ...base, status: 'unconfigured' as const, reason: 'API credential is missing from the host environment. Configure it and restart THALA.'
+                };
+            }
+            if (!h.enabled || h.mode === 'live' && h.authorizedForLiveRequests !== true) {
+                return {
+                    ...base, status: 'unconfigured' as const, reason: 'Connection is disabled or missing host permission.'
+                };
+            }
+            if (!h.models) {
+                return {
+                    ...base, status: 'unconfigured' as const, reason: 'Host has not advertised supported models.'
+                };
+            }
             return {
-                ...base, status: 'incompatible' as const, reason: 'Provider, model or capabilities do not match the installed connection.'
+                ...base, status: 'supported' as const, reason: h.mode === 'live' ? 'Installed text connection. Live execution still needs its separate scoped approval.' : 'Installed offline simulation connection.'
             };
-        } if (h.readiness === 'unsupported') {
-            return {
-                ...base, status: 'incompatible' as const, reason: 'This runtime integration cannot enforce proposal-only permissions.'
-            };
-        } if (h.readiness === 'credentials_missing') {
-            return {
-                ...base, status: 'unconfigured' as const, reason: 'API credential is missing from the host environment. Configure it and restart THALA.'
-            };
-        } if (!h.enabled || h.mode === 'live' && h.authorizedForLiveRequests !== true) {
-            return {
-                ...base, status: 'unconfigured' as const, reason: 'Connection is disabled or missing host permission.'
-            };
-        } if (!h.models) {
-            return {
-                ...base, status: 'unconfigured' as const, reason: 'Host has not advertised supported models.'
-            };
-        } return {
-            ...base, status: 'supported' as const, reason: h.mode === 'live' ? 'Installed text connection. Live execution still needs its separate scoped approval.' : 'Installed offline simulation connection.'
-        }; });
+        });
         if (mode === 'activate' && compatibility.every(x => x.status === 'supported')) {
             try {
                 validateConfiguration(config, this.host.connections(), new VerificationEngine([
@@ -351,33 +387,49 @@ export class DefinitionLibrary {
             bundle: b, mode, revision: this.revision, compatibility, replacesConfiguration: !!b.configuration.workflows.length, stored: this.saved.some(x => hash(x) === hash(b)), digest: hash(body)
         };
     }
-    save(text: string, digest: string) { const p = this.preview(text); if (p.digest !== digest) {
-        throw Error('Preview is stale or content changed');
-    } if (this.saved.length >= 32
-        || this.saved.some(x => x.id === p.bundle.id
-        && x.version === p.bundle.version)) {
-        throw Error('Version already exists or library is full; choose a new version');
-    } const operation = `definitions/revision/${this.revision + 1}`; this.history.reserve({
-        runId: randomUUID(), taskExecutionId: randomUUID(), attemptId: randomUUID(), logicalOperationId: operation
-    }, {
-        logicalOperationId: operation, repeatability: 'non-repeatable'
-    }, hash(p.bundle)); this.history.record('definitions.saved', {
-        runId: randomUUID()
-    }, {
-        revision: this.revision + 1, bundle: p.bundle
-    }); this.saved.push(p.bundle); this.revision++; return this.list(); }
-    activate(text: string, digest: string, reviewed: boolean) { const p = this.preview(text, 'activate'); if (p.digest !== digest
-        || reviewed !== true
-        || p.compatibility.some(x => x.status !== 'supported')
-        || !this.saved.some(x => hash(x) === hash(p.bundle))) {
-        throw Error('Saved version, current preview, compatible host connections and human criteria review required');
-    } this.history.record('definitions.reviewed', {
-        runId: randomUUID()
-    }, {
-        id: p.bundle.id, version: p.bundle.version, digest, grantsLiveExecution: false
-    }); this.host.configure(this.configuration(p.bundle)); this.history.record('definitions.activated', {
-        runId: randomUUID()
-    }, {
-        id: p.bundle.id, version: p.bundle.version, digest, grantsLiveExecution: false
-    }); }
+    save(text: string, digest: string) {
+        const p = this.preview(text);
+        if (p.digest !== digest) {
+            throw Error('Preview is stale or content changed');
+        }
+        if (this.saved.length >= 32
+            || this.saved.some(x => x.id === p.bundle.id
+                && x.version === p.bundle.version)) {
+            throw Error('Version already exists or library is full; choose a new version');
+        }
+        const operation = `definitions/revision/${this.revision + 1}`;
+        this.history.reserve({
+            runId: randomUUID(), taskExecutionId: randomUUID(), attemptId: randomUUID(), logicalOperationId: operation
+        }, {
+            logicalOperationId: operation, repeatability: 'non-repeatable'
+        }, hash(p.bundle));
+        this.history.record('definitions.saved', {
+            runId: randomUUID()
+        }, {
+            revision: this.revision + 1, bundle: p.bundle
+        });
+        this.saved.push(p.bundle);
+        this.revision++;
+        return this.list();
+    }
+    activate(text: string, digest: string, reviewed: boolean) {
+        const p = this.preview(text, 'activate');
+        if (p.digest !== digest
+            || reviewed !== true
+            || p.compatibility.some(x => x.status !== 'supported')
+            || !this.saved.some(x => hash(x) === hash(p.bundle))) {
+            throw Error('Saved version, current preview, compatible host connections and human criteria review required');
+        }
+        this.history.record('definitions.reviewed', {
+            runId: randomUUID()
+        }, {
+            id: p.bundle.id, version: p.bundle.version, digest, grantsLiveExecution: false
+        });
+        this.host.configure(this.configuration(p.bundle));
+        this.history.record('definitions.activated', {
+            runId: randomUUID()
+        }, {
+            id: p.bundle.id, version: p.bundle.version, digest, grantsLiveExecution: false
+        });
+    }
 }
