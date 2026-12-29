@@ -1,4 +1,4 @@
-import type { AcceptanceCriterion, DataSchema, NumericPolicy, TextNormalizationPolicy, Verifier, VerifierResult } from './types.js';
+import type { AcceptanceCriterion, DataSchema, NumericPolicy, NumericCollectionPolicy, TextNormalizationPolicy, Verifier, VerifierResult } from './types.js';
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const own = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
 const keys = (value: object, allowed: string[]) => { if (Object.keys(value).some(key => !allowed.includes(key))) throw new Error('Unsupported policy field'); };
@@ -107,7 +107,10 @@ function normalize(text: string, p: TextNormalizationPolicy): string {
 export function prepareDeterministic(criterion: AcceptanceCriterion): AcceptanceCriterion['policy'] {
   const p = criterion.policy;
   if (p && (![Object.prototype, null].includes(Object.getPrototypeOf(p)) || Object.values(Object.getOwnPropertyDescriptors(p)).some(item => !('value' in item)))) throw new Error('Policy must be plain data');
-  if (criterion.verifierId === 'number.close') {
+  if (criterion.verifierId === 'number.collection') {
+    checkedCollectionPolicy(p);
+    collection(criterion.expected, p);
+  } else if (criterion.verifierId === 'number.close') {
     if (!p || p.kind !== 'decimal') throw new Error('Explicit decimal policy required');
     keys(p, ['kind', 'absoluteTolerance', 'relativeTolerance', 'trim', 'allowExponent']);
     if (typeof p.trim !== 'boolean' || typeof p.allowExponent !== 'boolean' || typeof p.absoluteTolerance !== 'string' || typeof p.relativeTolerance !== 'string') throw new Error('Invalid decimal policy');
@@ -129,12 +132,13 @@ export function deterministicDecision(criterion: AcceptanceCriterion, output: st
     case 'text.equals': return output === criterion.expected;
     case 'text.includes': return output.includes(criterion.expected);
     case 'text.normalized': return normalize(output, criterion.policy as TextNormalizationPolicy) === normalize(criterion.expected, criterion.policy as TextNormalizationPolicy);
+    case 'number.collection': return collectionReport(criterion, output).passed;
     case 'number.close': try { return close(criterion.expected, output, criterion.policy as NumericPolicy); } catch { return false; }
     case 'json.schema': try { return matches(checkedSchema(strictJson(criterion.expected, 'decimal')), strictJson(output, 'decimal')); } catch { return false; }
     default: return undefined;
   }
 }
-export function isDeterministic(id: string): boolean { return ['text.equals', 'text.includes', 'text.normalized', 'number.close', 'json.schema'].includes(id); }
+export function isDeterministic(id: string): boolean { return ['text.equals', 'text.includes', 'text.normalized', 'number.close', 'number.collection', 'json.schema'].includes(id); }
 function builtIn(id: string, description: string): Verifier {
   return Object.freeze<Verifier>({ id, async verify({ criterion, output, signal }): Promise<VerifierResult> {
     signal?.throwIfAborted(); prepareDeterministic(criterion);
@@ -145,3 +149,115 @@ function builtIn(id: string, description: string): Verifier {
 export const numericVerifier = builtIn('number.close', 'Explicit exact-decimal tolerance check');
 export const normalizedTextVerifier = builtIn('text.normalized', 'Explicit text normalization check');
 export const jsonSchemaVerifier = builtIn('json.schema', 'Bounded closed JSON schema check');
+
+
+function checkedCollectionPolicy(value: unknown): asserts value is NumericCollectionPolicy {
+  if (!record(value) || value.kind !== 'numeric-collection') throw new Error('Explicit collection policy required');
+  keys(value, ['kind', 'dimensions', 'absoluteTolerance', 'relativeTolerance', 'maxElements', 'maxMismatches']);
+  if (value.dimensions !== 1 && value.dimensions !== 2) throw new Error('Collection dimension must be 1 or 2');
+  for (const [key, limit] of [['maxElements', 4096], ['maxMismatches', 64]] as const) {
+    if (!Number.isSafeInteger(value[key]) || (value[key] as number) < 1 || (value[key] as number) > limit) throw new Error('Invalid collection budget');
+  }
+  if (typeof value.absoluteTolerance !== 'string' || typeof value.relativeTolerance !== 'string') throw new Error('Explicit decimal tolerances required');
+  const absolute = decimal(value.absoluteTolerance, false, true);
+  const relative = decimal(value.relativeTolerance, false, true);
+  if (absolute.n < 0n || relative.n < 0n || relative.n > relative.d) throw new Error('Invalid collection tolerance');
+}
+
+function collection(text: string, policy: NumericCollectionPolicy): { shape: number[]; values: number[] } {
+  const input = strictJson(text, 'decimal');
+  if (!Array.isArray(input) || input.length === 0) throw new Error('Nonempty numerical collection required');
+  let shape: number[];
+  let values: unknown[];
+  if (policy.dimensions === 1) {
+    shape = [input.length];
+    values = input;
+  } else {
+    const width = Array.isArray(input[0]) ? input[0].length : 0;
+    if (!width || input.some(row => !Array.isArray(row) || row.length !== width)) throw new Error('Nonempty rectangular matrix required');
+    shape = [input.length, width];
+    values = input.flat();
+  }
+  if (values.length > policy.maxElements || values.some(value => !schemaNumber(value, 'number'))) throw new Error('Invalid numerical element or collection budget exceeded');
+  return { shape, values: values as number[] };
+}
+
+function greater(left: Rational, right: Rational): boolean {
+  return left.n * right.d > right.n * left.d;
+}
+function fraction(value: Rational): string {
+  let a = abs(value.n), b = value.d;
+  while (b) { const remainder = a % b; a = b; b = remainder; }
+  return `${value.n / a}/${value.d / a}`;
+}
+
+/** Exact rational metrics avoid rounding evidence and undefined zero-reference ratios. */
+export function collectionReport(criterion: AcceptanceCriterion, output: string) {
+  const report = {
+    expectedDimensions: null as number[] | null,
+    observedDimensions: null as number[] | null,
+    elementsCompared: 0,
+    mismatches: 0,
+    maxAbsoluteDeviation: null as string | null,
+    maxRelativeDeviation: null as string | null,
+    zeroReferenceElements: 0,
+    mismatchDetails: [] as { location: number[]; expected: number; observed: number; absoluteDeviation: string; relativeDeviation: string | null }[],
+    tolerancePolicy: criterion.policy ?? null,
+    relativeDeviationPolicy: 'absolute difference / abs(expected); null for zero reference; exact reduced fractions',
+    passed: false,
+    error: null as string | null,
+  };
+  try {
+    const policy = criterion.policy;
+    checkedCollectionPolicy(policy);
+    const expected = collection(criterion.expected, policy);
+    report.expectedDimensions = expected.shape;
+    const observed = collection(output, policy);
+    report.observedDimensions = observed.shape;
+    if (expected.shape.some((size, axis) => size !== observed.shape[axis])) throw new Error('Collection shapes differ');
+    let maxAbsolute: Rational = { n: 0n, d: 1n };
+    let maxRelative: Rational | null = null;
+    const at = decimal(policy.absoluteTolerance, false, true);
+    const rt = decimal(policy.relativeTolerance, false, true);
+    for (let index = 0; index < expected.values.length; index++) {
+      const e = decimal(String(expected.values[index]!), false, true);
+      const a = decimal(String(observed.values[index]!), false, true);
+      const difference = { n: abs(a.n * e.d - e.n * a.d), d: a.d * e.d };
+      const relative = e.n === 0n ? null : { n: difference.n * e.d, d: difference.d * abs(e.n) };
+      report.elementsCompared++;
+      if (e.n === 0n) report.zeroReferenceElements++;
+      if (greater(difference, maxAbsolute)) maxAbsolute = difference;
+      if (relative && (!maxRelative || greater(relative, maxRelative))) maxRelative = relative;
+      // The same max(absTol, relTol * abs(expected)) policy as number.close.
+      if (greater(difference, at) && (!relative || greater(relative, rt))) {
+        report.mismatches++;
+        if (report.mismatchDetails.length < policy.maxMismatches) report.mismatchDetails.push({
+          location: policy.dimensions === 1 ? [index] : [Math.floor(index / expected.shape[1]!), index % expected.shape[1]!],
+          expected: expected.values[index]!, observed: observed.values[index]!,
+          absoluteDeviation: fraction(difference), relativeDeviation: relative ? fraction(relative) : null,
+        });
+      }
+    }
+    report.maxAbsoluteDeviation = fraction(maxAbsolute);
+    report.maxRelativeDeviation = maxRelative ? fraction(maxRelative) : null;
+    report.passed = report.elementsCompared > 0 && report.mismatches === 0;
+  } catch (error) {
+    report.error = error instanceof Error ? error.message : 'Unsupported numerical collection';
+  }
+  return report;
+}
+
+export const numericCollectionVerifier: Verifier = Object.freeze<Verifier>({
+  id: 'number.collection',
+  async verify({ criterion, output, signal }): Promise<VerifierResult> {
+    signal?.throwIfAborted();
+    prepareDeterministic({ ...criterion, verifierId: 'number.collection' });
+    const report = collectionReport(criterion, output);
+    signal?.throwIfAborted();
+    return {
+      passed: report.passed,
+      reason: report.passed ? 'Numerical collection comparison passed' : 'Numerical collection comparison failed',
+      evidence: [{ description: JSON.stringify(report), expected: criterion.expected, actual: output }],
+    };
+  },
+});

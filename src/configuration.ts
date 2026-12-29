@@ -2,7 +2,7 @@ import { AgentRegistry } from './registry.js';
 import { AdapterAgent } from './adapter-agent.js';
 import type { Agent, ExecutionContext, ModelAdapter, OrchestrationPolicy, TaskSpec } from './types.js';
 import { VerificationEngine, textEqualsVerifier } from './verification.js';
-import { numericVerifier, normalizedTextVerifier, jsonSchemaVerifier } from './deterministic.js';
+import { numericVerifier, numericCollectionVerifier, normalizedTextVerifier, jsonSchemaVerifier } from './deterministic.js';
 export const connectionCapabilities = ['text-output', 'handoff-input', 'cooperative-cancellation'] as const;
 export type ConnectionCapability = typeof connectionCapabilities[number];
 export interface AgentDefinition {
@@ -67,7 +67,7 @@ export function validateConfiguration(value: unknown, connections: readonly Host
       if (!id(task.id) || earlier.has(task.id) || !agents.has(task.agentId as string)) throw new Error('Invalid task identity or agent reference');
       text(task.instruction, 1024); if (typeof task.input !== 'string' || task.input.length > 1024) throw new Error('Invalid task input');
       if (task.pauseBefore !== undefined && typeof task.pauseBefore !== 'boolean' || task.timeoutMs !== undefined && (!Number.isInteger(task.timeoutMs) || (task.timeoutMs as number) < 0 || (task.timeoutMs as number) > 60000)) throw new Error('Invalid task boundary or deadline');
-      const prepare = (criteria: unknown) => { if (!Array.isArray(criteria) || !criteria.length || criteria.length > 4) throw new Error('Explicit acceptance criteria required'); const prepared = verifier.prepare(criteria); if (prepared.some(item => !item.referenceId || item.expected.length > 1024 || !['text.equals', 'text.normalized', 'number.close', 'json.schema'].includes(item.verifierId))) throw new Error('Established deterministic acceptance criteria required'); };
+      const prepare = (criteria: unknown) => { if (!Array.isArray(criteria) || !criteria.length || criteria.length > 4) throw new Error('Explicit acceptance criteria required'); const prepared = verifier.prepare(criteria); if (prepared.some(item => !item.referenceId || item.expected.length > 1024 || !['text.equals', 'text.normalized', 'number.close', 'number.collection', 'json.schema'].includes(item.verifierId))) throw new Error('Established deterministic acceptance criteria required'); };
       prepare(task.acceptanceCriteria);
       if (task.handoffFrom !== undefined) {
         if (!earlier.has(task.handoffFrom as string) || !agents.get(task.agentId as string)!.capabilities.includes('handoff-input')) throw new Error('Invalid or unsupported handoff');
@@ -81,7 +81,7 @@ export function validateConfiguration(value: unknown, connections: readonly Host
 export function workflowPlan(workflow: WorkflowDefinition): TaskSpec[] { return workflow.tasks.map(({ pauseBefore: _pause, ...task }) => task); }
 export function workflowPolicy(workflow: WorkflowDefinition): OrchestrationPolicy { return { requireTaskPolicies: true, tasks: workflow.tasks.map(task => ({ taskId: task.id, acceptanceCriteria: task.acceptanceCriteria, ...(task.handoffFrom ? { handoff: { fromTaskId: task.handoffFrom, acceptanceCriteria: task.handoffContract! } } : {}) })) }; }
 export function configuredRegistry(configuration: HarnessConfiguration, connections: readonly HostConnection[], exchange?: (message: AgentExchange, context: ExecutionContext) => void): AgentRegistry {
-  configuration = validateConfiguration(configuration, connections, new VerificationEngine([textEqualsVerifier, numericVerifier, normalizedTextVerifier, jsonSchemaVerifier]));
+  configuration = validateConfiguration(configuration, connections, new VerificationEngine([textEqualsVerifier, numericVerifier, numericCollectionVerifier, normalizedTextVerifier, jsonSchemaVerifier]));
   const registry = new AgentRegistry();
   for (const definition of configuration.agents) {
     const binding = connections.find(item => item.id === definition.connectionId);

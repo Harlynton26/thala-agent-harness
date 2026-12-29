@@ -1,7 +1,7 @@
 import { requireText } from './registry.js';
 import { ExecutionControl } from './execution-control.js';
 import { createHash } from 'node:crypto';
-import { deterministicDecision, isDeterministic, prepareDeterministic } from './deterministic.js';
+import { collectionReport, deterministicDecision, isDeterministic, prepareDeterministic } from './deterministic.js';
 import type { AcceptanceCriterion, CriterionResult, EvidenceProvenance, VerificationOptions, VerificationObserver, Verification, VerificationEvidence, Verifier, VerifierResult } from './types.js';
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -130,7 +130,7 @@ export class VerificationEngine {
           if (checked.passed && independent === false) throw new Error('Verifier approval contradicts the independent deterministic check');
           control.throwIfStopped();
           const contradictingVeto = requireDeterministic && !checked.passed && independent === true;
-          results.push(Object.freeze({ ...identity, status: contradictingVeto ? 'review_required' : checked.passed ? 'passed' : 'failed', reason: contradictingVeto ? 'Callback veto conflicts with a matching deterministic reference; human review needed' : checked.reason, evidence: checked.evidence, provenance: stamp(observed, independent === checked.passed ? 'deterministic' : 'custom-unattested') }));
+          results.push(Object.freeze({ ...identity, status: contradictingVeto ? 'review_required' : checked.passed ? 'passed' : 'failed', reason: contradictingVeto ? 'Callback veto conflicts with a matching deterministic reference; human review needed' : checked.reason, evidence: criterion.verifierId === 'number.collection' ? Object.freeze([Object.freeze({ description: JSON.stringify(collectionReport(criterion, observed)), expected: criterion.expected, actual: observed })]) : checked.evidence, provenance: stamp(observed, independent === checked.passed ? 'deterministic' : 'custom-unattested') }));
         } catch (error) {
           const stop = control.check();
           if (stop) {

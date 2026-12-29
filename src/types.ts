@@ -102,7 +102,7 @@ export interface AcceptanceCriterion {
   /** Host-established reference identifier; an identifier alone does not prove truth. */
   readonly referenceId?: string;
   readonly observationId?: string;
-  readonly policy?: NumericPolicy | TextNormalizationPolicy;
+  readonly policy?: NumericPolicy | NumericCollectionPolicy | TextNormalizationPolicy;
 }
 
 export interface NumericPolicy {
@@ -111,6 +111,14 @@ export interface NumericPolicy {
   readonly relativeTolerance: string;
   readonly trim: boolean;
   readonly allowExponent: boolean;
+}
+export interface NumericCollectionPolicy {
+  readonly kind: 'numeric-collection';
+  readonly dimensions: 1 | 2;
+  readonly absoluteTolerance: string;
+  readonly relativeTolerance: string;
+  readonly maxElements: number;
+  readonly maxMismatches: number;
 }
 export interface TextNormalizationPolicy {
   readonly kind: 'text';

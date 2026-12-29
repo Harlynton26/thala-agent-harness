@@ -7,7 +7,7 @@ export * from './orchestrator.js';
 export * from './mock.js';
 export * from './verification.js';
 export * from './verified-orchestrator.js';
-export { numericVerifier, normalizedTextVerifier, jsonSchemaVerifier } from './deterministic.js';
+export { numericVerifier, numericCollectionVerifier, normalizedTextVerifier, jsonSchemaVerifier } from './deterministic.js';
 export * from './adapter-agent.js';
 export * from './subprocess.js';
 export * from './cli-adapter.js';

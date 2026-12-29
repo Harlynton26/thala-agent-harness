@@ -6,7 +6,7 @@ import { assertExecutionActive, validateOptions, validateTimeout } from './execu
 import { VerificationEngine } from './verification.js';
 import { LocalExecutionHistory, checkedOperation } from './history.js';
 import { checkedAgentResult } from './agent-result.js';
-import { deterministicDecision } from './deterministic.js';
+import { deterministicDecision, numericCollectionVerifier } from './deterministic.js';
 import { FileEvidenceReader, plain } from './file-evidence.js';
 import type { FileEvidenceSource, FileObservation } from './file-evidence.js';
 import type { LogicalOperation } from './history.js';
@@ -25,10 +25,10 @@ export interface VerifiedExecutionResult {
  readonly execution?: ExecutionResult; readonly evidence: readonly BoundFileEvidence[];
 }
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
-const verifierIds = ['text.equals','number.close','text.normalized','json.schema'];
+const verifierIds = ['text.equals','number.close','number.collection','text.normalized','json.schema'];
 function freeze<T>(value: T): T { if (value && typeof value === 'object') { for (const item of Object.values(value)) freeze(item); Object.freeze(value); } return value; }
 function checks(observers: VerificationObserver[]) {
- return new VerificationEngine(verifierIds.map(id => ({ id, async verify({ criterion, output }: { criterion: AcceptanceCriterion; output: string }) {
+ return new VerificationEngine(verifierIds.map(id => id === 'number.collection' ? numericCollectionVerifier : ({ id, async verify({ criterion, output }: { criterion: AcceptanceCriterion; output: string }) {
   const passed = deterministicDecision(criterion, output); if (passed === undefined) throw new Error('Unsupported independent decision');
   return { passed, reason: passed ? 'Host-established deterministic contract passed' : 'Host-established deterministic contract rejected the observation', evidence: [{ description: 'Independent engine comparison', expected: criterion.expected, actual: output }] };
  } })), observers);
