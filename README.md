@@ -107,3 +107,14 @@ Benchmark commands can intentionally exit nonzero while findings remain. The ori
 ## License and project status
 
 [MIT](LICENSE), Copyright (c) 2026 Lynda Speece. THALA is developed locally; this README does not authorize publication or live execution. [The synchronization audit](docs/git-synchronization-audit.md) records history preservation, disclosure findings and the proposed push/merge strategy. Historical phase reports describe their own checkpoints and may refer to superseded UI names or earlier limitations.
+
+
+## Numerical verification and contributing
+
+The bounded JSON schema subset now includes `number` alongside exact safe `integer` fields.
+`number.collection` compares ordered vectors and rectangular matrices against host-established
+references with explicit tolerances and bounded evidence. See
+[numerical verification](docs/numerical-verification.md) for precision limits and examples,
+[CONTRIBUTING](CONTRIBUTING.md) for source conventions, and
+[manual validation](docs/numerical-validation-powershell.md) for pending local checks.
+These comparisons do not establish domain-specific scientific correctness.
